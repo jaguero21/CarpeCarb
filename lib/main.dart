@@ -33,6 +33,7 @@ import 'models/meal_sections.dart';
 import 'models/quick_log.dart';
 import 'models/server_quota.dart';
 import 'models/serving_info.dart';
+import 'screens/recipe_input_screen.dart';
 import 'screens/settings_page.dart';
 import 'config/app_colors.dart';
 import 'config/app_theme.dart';
@@ -2009,6 +2010,30 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     return item;
   }
 
+  /// Pushes [RecipeInputScreen] and adds the returned [FoodItem] (if any) to
+  /// the food list using the same path as a regular lookup.
+  Future<void> _openRecipeScreen() async {
+    final item = await Navigator.of(context).push<FoodItem?>(
+      MaterialPageRoute(
+        builder: (_) => RecipeInputScreen(
+          premiumService: _premiumService,
+        ),
+      ),
+    );
+    if (!mounted || item == null) return;
+    setState(() {
+      foodItems.insert(0, item);
+      _markArriving([item]);
+      showingDailyTotal = false;
+    });
+    HapticFeedback.lightImpact();
+    unawaited(_saveData());
+    unawaited(_updateWidget());
+    if (_premiumService.isHealthSyncEnabled) {
+      _writeToHealthKit(item);
+    }
+  }
+
   /// Chips tapped within the last second, by food name. A double tap is one
   /// serving, not two.
   final Map<String, Timer> _quickLogCooldowns = {};
@@ -2673,6 +2698,24 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                             style: TextStyle(
                               fontSize: 13,
                               color: lookupStatusColor(dark: isDark),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!isLoading) ...[
+                        const SizedBox(height: 4),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: _openRecipeScreen,
+                            icon: const Icon(Icons.menu_book_outlined, size: 16),
+                            label: const Text('Recipe'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              textStyle: const TextStyle(fontSize: 13),
+                              minimumSize: const Size(0, 44),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                           ),
                         ),
