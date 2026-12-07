@@ -63,4 +63,38 @@ function sanitizeFoodInput(input) {
   return normalizeFoodInput(input);
 }
 
-module.exports = { validateFoodInput, sanitizeFoodInput, normalizeFoodInput };
+/**
+ * Null if the input is a usable recipe description, otherwise the message to show.
+ * Same rules as validateFoodInput but with a 5000-character limit.
+ *
+ * @param {unknown} input
+ * @returns {string|null}
+ */
+function validateRecipeInput(input) {
+  if (typeof input !== "string") return "Please enter a food item";
+  const s = normalizeFoodInput(input);
+  if (s.length === 0) return "Please enter a food item";
+  if (s.length < 2) return "Food name must be at least 2 characters";
+  if (s.length > 5000) return "Recipe is too long (max 5000 characters)";
+  if (!ALLOWED.test(s)) return "Please use only letters, numbers, and common punctuation";
+  if (BLOCKED.test(s) || s.includes("&&") || s.includes("../") || !HAS_LETTER.test(s)) {
+    return "Please enter a valid food name";
+  }
+  return null;
+}
+
+/**
+ * Validates and normalizes the raw `input` from a recipe analysis request.
+ * Same rules as sanitizeFoodInput but with a 5000-character limit.
+ *
+ * @param {unknown} input
+ * @returns {string} the normalized input
+ * @throws {HttpsError} invalid-argument, with the same message the app shows
+ */
+function sanitizeRecipeInput(input) {
+  const error = validateRecipeInput(input);
+  if (error) throw new HttpsError("invalid-argument", error);
+  return normalizeFoodInput(input);
+}
+
+module.exports = { validateFoodInput, sanitizeFoodInput, normalizeFoodInput, validateRecipeInput, sanitizeRecipeInput };

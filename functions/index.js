@@ -8,6 +8,7 @@ const { getFirestore } = require("firebase-admin/firestore");
 const { createRateLimiter } = require("./src/rateLimit");
 const { lookupFoods } = require("./src/perplexity");
 const { lookupFoodsUsda } = require("./src/lookup");
+const { analyzeRecipe } = require("./src/recipe");
 const { createQuotaStore } = require("./src/quota");
 const { createAppStore } = require("./src/appStore");
 const { createEntitlementStore } = require("./src/entitlements");
@@ -85,6 +86,7 @@ function getHandlers() {
           // Trimmed like the App Store secrets: a pasted value often ends in a newline.
           usdaKey: usdaApiKey.value().trim(),
         }),
+    analyzeRecipe: (sanitized) => analyzeRecipe(sanitized, perplexityApiKey.value()),
     verifyTransaction: appStore.verifyTransaction,
     recordTransaction: entitlements.recordTransaction,
     now,
@@ -116,4 +118,18 @@ exports.getMultipleCarbCounts = onCall(
     minInstances: 1,
   },
   (request) => getHandlers().getMultipleCarbCounts(request)
+);
+
+/**
+ * Analyzes a recipe and returns structured per-serving nutrition data.
+ * Uses Perplexity AI to identify ingredients and calculate nutrition per serving.
+ *
+ * Called over HTTPS from Flutter with {"data": {"recipe", "tzOffsetMinutes"}}.
+ */
+exports.analyzeRecipe = onCall(
+  {
+    secrets: [perplexityApiKey, ...APP_STORE_SECRETS],
+    timeoutSeconds: 90,
+  },
+  (request) => getHandlers().analyzeRecipe(request)
 );

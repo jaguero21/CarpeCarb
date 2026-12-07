@@ -12,6 +12,14 @@ const { MalformedTransactionError } = require("../src/appStore");
 const NOW = Date.parse("2026-09-18T12:00:00Z");
 const auth = { uid: "u1" };
 
+const RECIPE_RESULT = {
+  name: "Grandma's Chili",
+  totalYield: { amount: 6, unit: "servings", gramsPerServing: 350 },
+  perServing: { carbs: 32.5, protein: 28.0, fat: 12.3, fiber: 8.1, calories: 350 },
+  ingredients: [{ name: "ground beef, 1 lb", carbs: 0, protein: 77.0, fat: 68.0, fiber: 0, calories: 920 }],
+  citations: [],
+};
+
 function makeDeps(overrides = {}) {
   const calls = [];
   const deps = {
@@ -27,6 +35,10 @@ function makeDeps(overrides = {}) {
     lookupFoods: async (input) => {
       calls.push(["lookup", input]);
       return { items: [{ name: "Apple", carbs: 25 }], citations: [] };
+    },
+    analyzeRecipe: async (input) => {
+      calls.push(["analyzeRecipe", input]);
+      return RECIPE_RESULT;
     },
     verifyTransaction: async () => ({}),
     recordTransaction: async (uid, payload) => {
@@ -283,4 +295,66 @@ test("an older client gets a named error when nothing was found, and it still co
   );
   // Perplexity billed the call, so the lookup is not given back.
   assert.equal(calls.some(([kind]) => kind === "release"), false);
+});
+
+// ── analyzeRecipe handler ──
+
+test("analyzeRecipe reserves quota for free users before calling the recipe analyzer", async () => {
+  const { deps, calls } = makeDeps();
+  const { analyzeRecipe } = createHandlers(deps);
+
+  const res = await analyzeRecipe({
+    auth, data: { recipe: "1 lb ground beef, 1 can tomatoes", tzOffsetMinutes: -300 },
+  });
+
+  assert.deepEqual(calls, [["reserve", "u1", -300], ["analyzeRecipe", "1 lb ground beef, 1 can tomatoes"]]);
+  assert.deepEqual(res.quota, { premium: false, used: 1, limit: 4, dayKey: "2026-09-18" });
+  assert.equal(res.name, "Grandma's Chili");
+});
+
+test("analyzeRecipe skips quota for premium users", async () => {
+  const { deps, calls } = makeDeps({ getPremiumStatus: async () => true });
+  const { analyzeRecipe } = createHandlers(deps);
+
+  const res = await analyzeRecipe({
+    auth, data: { recipe: "1 lb ground beef, 1 can tomatoes" },
+  });
+
+  assert.deepEqual(calls, [["analyzeRecipe", "1 lb ground beef, 1 can tomatoes"]]);
+  assert.deepEqual(res.quota, { premium: true, used: null, limit: null, dayKey: null });
+});
+
+test("analyzeRecipe releases reservation when notBilled error is thrown", async () => {
+  const { notBilled } = require("../src/perplexity");
+  const boom = notBilled(new HttpsError("internal", "Server error. Try again later."));
+  const { deps, calls } = makeDeps({
+    analyzeRecipe: async () => { throw boom; },
+  });
+
+  await assert.rejects(createHandlers(deps).analyzeRecipe({
+    auth, data: { recipe: "1 lb ground beef, 1 can tomatoes" },
+  }), boom);
+
+  assert.deepEqual(calls, [["reserve", "u1", 0], ["release", "u1", "2026-09-18"]]);
+});
+
+test("analyzeRecipe does not release reservation on billed failure", async () => {
+  const boom = new HttpsError("internal", "Could not analyze recipe");
+  const { deps, calls } = makeDeps({
+    analyzeRecipe: async () => { throw boom; },
+  });
+
+  await assert.rejects(createHandlers(deps).analyzeRecipe({
+    auth, data: { recipe: "1 lb ground beef, 1 can tomatoes" },
+  }), boom);
+
+  assert.deepEqual(calls, [["reserve", "u1", 0]]);
+});
+
+test("analyzeRecipe requires authentication", async () => {
+  const { deps } = makeDeps();
+  await assert.rejects(
+    createHandlers(deps).analyzeRecipe({ data: { recipe: "1 lb ground beef" } }),
+    (err) => err.code === "unauthenticated"
+  );
 });
