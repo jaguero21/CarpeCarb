@@ -76,16 +76,16 @@ function getHandlers() {
     getPremiumStatus: entitlements.getPremiumStatus,
     reserveLookup: quota.reserveLookup,
     releaseLookup: quota.releaseLookup,
-    lookupFoods: (sanitized) =>
+    lookupFoods: (sanitized, weight) =>
       // Trimmed and case-folded like the other pasted secrets/config: a value
       // set from a file or the console can carry stray whitespace or casing.
       lookupSource.value().trim().toLowerCase() === "web"
-        ? lookupFoods(sanitized, perplexityApiKey.value())
+        ? lookupFoods(sanitized, perplexityApiKey.value(), { weight })
         : lookupFoodsUsda(sanitized, {
           perplexityKey: perplexityApiKey.value(),
           // Trimmed like the App Store secrets: a pasted value often ends in a newline.
           usdaKey: usdaApiKey.value().trim(),
-        }),
+        }, { weight }),
     analyzeRecipe: (sanitized) => analyzeRecipe(sanitized, perplexityApiKey.value()),
     verifyTransaction: appStore.verifyTransaction,
     recordTransaction: entitlements.recordTransaction,

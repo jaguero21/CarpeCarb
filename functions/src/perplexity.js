@@ -36,10 +36,10 @@ function retryWaitMs(response) {
  *
  * @param {string} sanitized - output of sanitizeFoodInput
  * @param {string} apiKey - Perplexity API key
- * @param {{fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>}} [options] - injectable for tests
+ * @param {{fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>, weight?: string}} [options] - injectable for tests
  * @returns {Promise<{items: object[], citations: string[]}>}
  */
-async function lookupFoods(sanitized, apiKey, { fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+async function lookupFoods(sanitized, apiKey, { fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), weight } = {}) {
   // Never the food text itself: what someone eats is health data, and this
   // lands in Cloud Logging.
   console.log(`Looking up ${sanitized.length} chars`);
@@ -98,7 +98,8 @@ async function lookupFoods(sanitized, apiKey, { fetchImpl = fetch, sleep = (ms) 
                   "A food that genuinely has no carbohydrates (water, black coffee) is 0, not null, with \"sourced\" true. " +
                   "Never use 0 to mean you could not find a value: if you cannot source carbs, \"carbs\" must be null " +
                   "and \"sourced\" false. A 0 there would be read as a real value and could lead someone to under-dose insulin. " +
-                  'Example: [{"name":"HEB Fajita Tortilla","carbs":26,"protein":4,"fat":3,"fiber":1,"calories":150,"details":"Per HEB product nutrition label, one fajita-size flour tortilla (1 tortilla, 45g serving)."}]',
+                  'Example: [{"name":"HEB Fajita Tortilla","carbs":26,"protein":4,"fat":3,"fiber":1,"calories":150,"details":"Per HEB product nutrition label, one fajita-size flour tortilla (1 tortilla, 45g serving)."}]' +
+                  (weight ? `\n\nThe user specified a weight of ${weight}. Return nutrition values for exactly that weight. Note the weight in the details field.` : ""),
               },
               {
                 role: "user",

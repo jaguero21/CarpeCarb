@@ -72,12 +72,13 @@ const errorCode = (err) =>
  *
  * @param {string} sanitized - output of sanitizeFoodInput
  * @param {{perplexityKey: string, usdaKey: string}} keys
- * @param {{fetchImpl?: typeof fetch, now?: () => number, webLookup?: (text: string) => Promise<{items: object[], citations: string[]}>, sleep?: (ms: number) => Promise<void>}} [options]
+ * @param {{fetchImpl?: typeof fetch, now?: () => number, webLookup?: (text: string) => Promise<{items: object[], citations: string[]}>, sleep?: (ms: number) => Promise<void>, weight?: string}} [options]
  */
 async function lookupFoodsUsda(sanitized, { perplexityKey, usdaKey }, options = {}) {
   const fetchImpl = options.fetchImpl || fetch;
   const now = options.now || Date.now;
-  const webLookup = options.webLookup || ((text) => lookupFoods(text, perplexityKey, { fetchImpl }));
+  const weight = options.weight;
+  const webLookup = options.webLookup || ((text) => lookupFoods(text, perplexityKey, { fetchImpl, weight }));
 
   const start = now();
   const left = (budget) => Math.max(0, start + budget - now());

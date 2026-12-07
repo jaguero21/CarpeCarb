@@ -44,6 +44,16 @@ function createHandlers(deps) {
     const tzOffsetMin = parseTzOffset(data.tzOffsetMinutes);
     // Sent by builds that know a food can come back with no carb value.
     const acceptsUnknownCarbs = data.acceptsUnknownCarbs === true;
+    // Optional weight string sent by the client when the user typed a weight
+    // prefix (e.g. "150g chicken breast"). Validated here before forwarding.
+    let weight = undefined;
+    if (data.weight !== undefined && data.weight !== null) {
+      if (typeof data.weight !== "string" || data.weight.length > 20 ||
+          !/^\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?|lbs?|pounds?|kg)$/.test(data.weight)) {
+        throw new HttpsError("invalid-argument", "weight must be a short weight string like '150 g'.");
+      }
+      weight = data.weight;
+    }
 
     // Fail closed: if premium status or the quota can't be checked, don't
     // spend a Perplexity call.
@@ -60,7 +70,7 @@ function createHandlers(deps) {
 
     let result;
     try {
-      result = await deps.lookupFoods(sanitized);
+      result = await deps.lookupFoods(sanitized, weight);
     } catch (err) {
       // Refund the lookup only if Perplexity didn't bill it; a billed call
       // that failed afterwards (e.g. unparseable output) still counts.

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../utils/input_validation.dart';
 import '../utils/user_facing_exception.dart';
+import '../utils/weight_parser.dart';
 import 'lookup_api.dart';
 
 class PerplexityFirebaseService {
@@ -32,6 +33,10 @@ class PerplexityFirebaseService {
     // to the API so the Cloud Function receives clean ASCII-safe text.
     final sanitizedInput = InputValidation.sanitizeForApi(input);
 
+    // Extract a leading weight specification (e.g. "150g chicken breast" →
+    // weight "150 g") so the server can return pre-scaled nutrition values.
+    final parsedWeight = parseWeight(sanitizedInput);
+
     // Get the current user's ID token for authentication
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -54,6 +59,7 @@ class PerplexityFirebaseService {
       'data': lookupRequestData(
         sanitizedInput,
         tzOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
+        weight: parsedWeight?.weightString,
       ),
     });
 

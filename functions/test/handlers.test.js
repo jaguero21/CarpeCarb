@@ -32,8 +32,8 @@ function makeDeps(overrides = {}) {
     releaseLookup: async (uid, key) => {
       calls.push(["release", uid, key]);
     },
-    lookupFoods: async (input) => {
-      calls.push(["lookup", input]);
+    lookupFoods: async (input, weight) => {
+      calls.push(["lookup", input, weight]);
       return { items: [{ name: "Apple", carbs: 25 }], citations: [] };
     },
     analyzeRecipe: async (input) => {
@@ -57,7 +57,7 @@ test("free lookup reserves quota before calling Perplexity and returns it", asyn
 
   const res = await getMultipleCarbCounts({ auth, data: { input: "an apple", tzOffsetMinutes: -300 } });
 
-  assert.deepEqual(calls, [["reserve", "u1", -300], ["lookup", "an apple"]]);
+  assert.deepEqual(calls, [["reserve", "u1", -300], ["lookup", "an apple", undefined]]);
   assert.deepEqual(res.quota, { premium: false, used: 1, limit: 4, dayKey: "2026-09-18" });
   assert.equal(res.items[0].name, "Apple");
 });
@@ -68,7 +68,7 @@ test("premium lookup skips the quota", async () => {
 
   const res = await getMultipleCarbCounts({ auth, data: { input: "an apple" } });
 
-  assert.deepEqual(calls, [["lookup", "an apple"]]);
+  assert.deepEqual(calls, [["lookup", "an apple", undefined]]);
   assert.deepEqual(res.quota, { premium: true, used: null, limit: null, dayKey: null });
 });
 
@@ -295,6 +295,50 @@ test("an older client gets a named error when nothing was found, and it still co
   );
   // Perplexity billed the call, so the lookup is not given back.
   assert.equal(calls.some(([kind]) => kind === "release"), false);
+});
+
+// ── Weight parameter ──
+
+test("weight is passed through to lookupFoods when provided", async () => {
+  const { deps, calls } = makeDeps();
+  const { getMultipleCarbCounts } = createHandlers(deps);
+
+  await getMultipleCarbCounts({
+    auth, data: { input: "150g chicken breast", weight: "150 g", tzOffsetMinutes: 0 },
+  });
+
+  // The lookup call carries the weight as its second argument.
+  assert.deepEqual(calls.find(([kind]) => kind === "lookup"), ["lookup", "150g chicken breast", "150 g"]);
+});
+
+test("weight is not passed when absent", async () => {
+  const { deps, calls } = makeDeps();
+  const { getMultipleCarbCounts } = createHandlers(deps);
+
+  await getMultipleCarbCounts({ auth, data: { input: "an apple" } });
+
+  const lookupCall = calls.find(([kind]) => kind === "lookup");
+  assert.equal(lookupCall[2], undefined);
+});
+
+test("invalid weight is rejected with invalid-argument", async () => {
+  const { deps } = makeDeps();
+  const { getMultipleCarbCounts } = createHandlers(deps);
+
+  await assert.rejects(
+    getMultipleCarbCounts({ auth, data: { input: "chicken", weight: "not a weight" } }),
+    (err) => err.code === "invalid-argument"
+  );
+});
+
+test("weight over 20 chars is rejected", async () => {
+  const { deps } = makeDeps();
+  const { getMultipleCarbCounts } = createHandlers(deps);
+
+  await assert.rejects(
+    getMultipleCarbCounts({ auth, data: { input: "chicken", weight: "123456789012345678901 g" } }),
+    (err) => err.code === "invalid-argument"
+  );
 });
 
 // ── analyzeRecipe handler ──

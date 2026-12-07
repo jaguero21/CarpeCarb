@@ -399,3 +399,33 @@ test("a failed Perplexity call does not log its error body", async () => {
     assert.doesNotMatch(line, /mystery stew|secret/, `leaked: ${line}`);
   }
 });
+
+// ── Weight-aware prompt injection ──
+
+test("lookupFoods includes weight instruction in system prompt when weight is provided", async () => {
+  let body;
+  const fetchImpl = async (_url, init) => {
+    body = JSON.parse(init.body);
+    return completion('[{"name":"Chicken breast","carbs":0}]');
+  };
+
+  await lookupFoods("150g chicken breast", "key", { fetchImpl, sleep: noSleep, weight: "150 g" });
+
+  const system = body.messages.find((m) => m.role === "system").content;
+  assert.match(system, /150 g/);
+  assert.match(system, /Return nutrition values for exactly that weight/);
+  assert.match(system, /Note the weight in the details field/);
+});
+
+test("lookupFoods does not include weight instruction when weight is absent", async () => {
+  let body;
+  const fetchImpl = async (_url, init) => {
+    body = JSON.parse(init.body);
+    return completion('[{"name":"Apple","carbs":25}]');
+  };
+
+  await lookupFoods("an apple", "key", { fetchImpl, sleep: noSleep });
+
+  const system = body.messages.find((m) => m.role === "system").content;
+  assert.doesNotMatch(system, /Return nutrition values for exactly that weight/);
+});
