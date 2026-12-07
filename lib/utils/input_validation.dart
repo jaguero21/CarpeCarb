@@ -21,6 +21,30 @@ class InputValidation {
     caseSensitive: false,
   );
 
+  /// Returns null if [input] is a usable recipe text, or the message to show
+  /// if it isn't. Same rules as [validateFoodInput] but with a 5000-char limit.
+  static String? validateRecipeInput(String input) {
+    final normalized = sanitizeForApi(input);
+
+    if (normalized.isEmpty) return 'Please enter a food item';
+    if (normalized.length < 2) {
+      return 'Food name must be at least 2 characters';
+    }
+    if (normalized.length > 5000) {
+      return 'Recipe is too long (max 5000 characters)';
+    }
+    if (!_allowed.hasMatch(normalized)) {
+      return 'Please use only letters, numbers, and common punctuation';
+    }
+    if (_blocked.hasMatch(normalized) ||
+        normalized.contains('&&') ||
+        normalized.contains('../') ||
+        !_hasLetter.hasMatch(normalized)) {
+      return 'Please enter a valid food name';
+    }
+    return null;
+  }
+
   /// Returns null if [input] is a usable food description, or the message to
   /// show if it isn't.
   static String? validateFoodInput(String input) {
