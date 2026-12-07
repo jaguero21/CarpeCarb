@@ -98,8 +98,16 @@ void main() {
   });
 
   test('labels and spoken forms', () {
-    expect(FoodSource.values.map((s) => s.label), ['USDA', 'Web', 'Manual']);
+    expect(FoodSource.values.map((s) => s.label), ['USDA', 'Web', 'Manual', 'Recipe']);
     expect(FoodSource.values.map((s) => s.spoken),
-        ['from USDA', 'from the web', 'entered manually']);
+        ['from USDA', 'from the web', 'entered manually', 'from a recipe']);
+  });
+
+  test('a recipe serving is FoodSource.recipe', () {
+    final serving = ServingInfo.recipe(
+        base: const Nutrients(carbs: 32.5, protein: 28.0, fat: 12.3, fiber: 8.1, calories: 350),
+        gramsPerServing: 350);
+    expect(foodSourceOf(FoodItem(name: 'Chili', carbs: 32.5, serving: serving)),
+        FoodSource.recipe);
   });
 }
