@@ -99,10 +99,9 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
     try {
       final result = await _service.analyzeRecipe(text);
       if (!mounted) return;
-      final gps = result.totalYield.gramsPerServing ?? 0;
       final serving = ServingInfo.recipe(
         base: result.perServing,
-        gramsPerServing: gps,
+        gramsPerServing: result.totalYield.gramsPerServing,
       );
       setState(() {
         _result = result;

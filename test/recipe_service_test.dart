@@ -207,7 +207,7 @@ void main() {
       expect(base.protein, 28.0);
     });
 
-    test('gramsPerServing defaults to 0 when totalYield has no gramsPerServing', () {
+    test('gramsPerServing is null when totalYield has no gramsPerServing', () {
       final noGrams = {
         'result': {
           'name': 'Simple Salad',
@@ -221,7 +221,8 @@ void main() {
       };
       final r = RecipeResult.fromJson(noGrams);
       final item = r.toFoodItem(now: fixed);
-      expect(item.serving!.gramsPerServing, 0.0);
+      // gramsPerServing should be null (not 0) when the server doesn't return it.
+      expect(item.serving!.gramsPerServing, isNull);
     });
 
     test('serving.nutrients() returns perServing for count=1', () {

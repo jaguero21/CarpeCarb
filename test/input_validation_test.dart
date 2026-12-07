@@ -90,16 +90,42 @@ void main() {
     });
 
     test('rejects empty input', () {
-      expect(validate(''), 'Please enter a food item');
-      expect(validate('   '), 'Please enter a food item');
+      expect(validate(''), 'Please enter a recipe');
+      expect(validate('   '), 'Please enter a recipe');
     });
 
     test('rejects single-character input', () {
-      expect(validate('x'), 'Food name must be at least 2 characters');
+      expect(validate('x'), 'Recipe must be at least 2 characters');
     });
 
     test('accepts a normal short recipe title', () {
       expect(validate('Chicken Soup'), isNull);
+    });
+
+    test('accepts multi-line recipe text with newlines and section headings', () {
+      const recipe = 'Chicken Soup\n\n'
+          'Ingredients:\n'
+          '- 1 lb chicken\n'
+          '- 2 cups broth\n\n'
+          'Instructions:\n'
+          '1. Boil chicken.\n'
+          '2. Add broth.';
+      expect(validate(recipe), isNull);
+    });
+
+    test('accepts recipe text with carriage-return/newline pairs', () {
+      const recipe = 'Pasta Sauce\r\n1 can tomatoes\r\n1 onion\r\n';
+      expect(validate(recipe), isNull);
+    });
+
+    test('accepts recipe text with tabs', () {
+      const recipe = 'Chili Recipe\n\t500g beef\n\t1 can beans';
+      expect(validate(recipe), isNull);
+    });
+
+    test('rejects recipe with null bytes despite newlines', () {
+      final recipe = 'Chicken\x00Soup\nIngredients';
+      expect(validate(recipe), isNotNull);
     });
   });
 

@@ -138,7 +138,7 @@ class ServingInfo {
 
   factory ServingInfo.recipe({
     required Nutrients base,
-    required double gramsPerServing,
+    double? gramsPerServing,
     double count = 1,
   }) =>
       ServingInfo._(source: 'recipe', base: base, gramsPerServing: gramsPerServing, count: count);
@@ -204,9 +204,13 @@ class ServingInfo {
       return '${formatCount(count)} × ${p.label} (${(p.grams * count).round()} g)';
     }
     if (isRecipe) {
-      final grams = (gramsPerServing! * count).round();
-      if (count == 1) return '1 serving (~$grams g)';
-      return '${formatCount(count)} × 1 serving (~$grams g)';
+      if (gramsPerServing != null) {
+        final grams = (gramsPerServing! * count).round();
+        if (count == 1) return '1 serving (~$grams g)';
+        return '${formatCount(count)} × 1 serving (~$grams g)';
+      }
+      if (count == 1) return '1 serving';
+      return '${formatCount(count)} × 1 serving';
     }
     return count == 1 ? null : '×${formatCount(count)}';
   }
@@ -264,8 +268,9 @@ class ServingInfo {
         return ServingInfo.web(base: base, count: count!);
       case 'recipe':
         final base = Nutrients.fromJson(json['base']);
+        // gramsPerServing is optional for recipes — server may not know the weight
         final gramsPerServing = _num(json['gramsPerServing']);
-        if (base == null || gramsPerServing == null || !_countOk(count)) return null;
+        if (base == null || !_countOk(count)) return null;
         return ServingInfo.recipe(base: base, gramsPerServing: gramsPerServing, count: count!);
       default:
         return null;

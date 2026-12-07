@@ -71,6 +71,15 @@ void main() {
     expect(find.text('1'), findsOneWidget);
   });
 
+  testWidgets('recipe: when gramsPerServing is null, falls back to generic label', (tester) async {
+    await pump(
+        tester, ServingInfo.recipe(base: const Nutrients(carbs: 15)));
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    // gramsPerServing is null: should NOT show weight, should fall back to generic text
+    expect(find.textContaining('~'), findsNothing);
+    expect(find.text('servings of what was looked up'), findsOneWidget);
+  });
+
   testWidgets('recipe: stepper buttons change count', (tester) async {
     final changes = await pump(
         tester, ServingInfo.recipe(base: const Nutrients(carbs: 15), gramsPerServing: 350));

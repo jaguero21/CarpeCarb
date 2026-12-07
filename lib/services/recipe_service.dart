@@ -163,7 +163,7 @@ class RecipeResult {
       loggedAt: loggedAt,
       serving: ServingInfo.recipe(
         base: perServing,
-        gramsPerServing: totalYield.gramsPerServing ?? 0,
+        gramsPerServing: totalYield.gramsPerServing,
       ),
     );
   }
@@ -186,7 +186,7 @@ class RecipeService {
       throw UserFacingException(validationError);
     }
 
-    final sanitized = InputValidation.sanitizeForApi(recipeText);
+    final sanitized = InputValidation.sanitizeRecipeForApi(recipeText);
 
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {

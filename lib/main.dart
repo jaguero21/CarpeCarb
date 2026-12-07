@@ -561,6 +561,13 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       ),
     );
     if (!mounted || item == null) return;
+    _addRecipeResult(item);
+  }
+
+  /// Inserts a food item returned by [RecipeInputScreen] into the food list,
+  /// saves data, updates the widget, and writes to HealthKit if enabled.
+  /// Called from both [_checkSharedRecipeText] and [_openRecipeScreen].
+  void _addRecipeResult(FoodItem item) {
     setState(() {
       foodItems.insert(0, item);
       _markArriving([item]);
@@ -2056,17 +2063,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       ),
     );
     if (!mounted || item == null) return;
-    setState(() {
-      foodItems.insert(0, item);
-      _markArriving([item]);
-      showingDailyTotal = false;
-    });
-    HapticFeedback.lightImpact();
-    unawaited(_saveData());
-    unawaited(_updateWidget());
-    if (_premiumService.isHealthSyncEnabled) {
-      _writeToHealthKit(item);
-    }
+    _addRecipeResult(item);
   }
 
   /// Chips tapped within the last second, by food name. A double tap is one

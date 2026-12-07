@@ -69,7 +69,12 @@ class ShareViewController: SLComposeServiceViewController {
     // MARK: - Helpers
 
     private func recognizeText(in cgImage: CGImage) {
-        let request = VNRecognizeTextRequest { [weak self] request, _ in
+        let request = VNRecognizeTextRequest { [weak self] request, error in
+            if error != nil {
+                // OCR failed; complete the extension with empty text rather than hanging.
+                self?.writeAndComplete("")
+                return
+            }
             let observations = request.results as? [VNRecognizedTextObservation] ?? []
             let lines = observations.compactMap { $0.topCandidates(1).first?.string }
             self?.writeAndComplete(lines.joined(separator: "\n"))
@@ -78,7 +83,12 @@ class ShareViewController: SLComposeServiceViewController {
         request.usesLanguageCorrection = true
 
         let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-        try? handler.perform([request])
+        do {
+            try handler.perform([request])
+        } catch {
+            // handler.perform threw synchronously (e.g. invalid image); complete with empty text.
+            writeAndComplete("")
+        }
     }
 
     private func writeAndComplete(_ text: String) {

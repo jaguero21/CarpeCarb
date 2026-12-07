@@ -91,16 +91,14 @@ test("sanitizeRecipeInput rejects non-strings", () => {
   }
 });
 
-test("sanitizeRecipeInput applies the same character rules as food input", () => {
-  // Null bytes and tabs are disallowed
+test("sanitizeRecipeInput rejects null bytes (which recipe text never legitimately contains)", () => {
+  // Null bytes are disallowed; tabs are allowed in recipes (ingredient lists use them)
   assert.throws(
     () => sanitizeRecipeInput("recipe\x00ingredients"),
     (err) => err.code === "invalid-argument"
   );
-  assert.throws(
-    () => sanitizeRecipeInput("recipe\tingredients"),
-    (err) => err.code === "invalid-argument"
-  );
+  // Tabs are permitted in recipe text
+  assert.doesNotThrow(() => sanitizeRecipeInput("recipe\tingredients"));
 });
 
 test("sanitizeRecipeInput normalizes apostrophe and dash lookalikes", () => {
@@ -111,4 +109,41 @@ test("sanitizeRecipeInput normalizes apostrophe and dash lookalikes", () => {
 test("sanitizeRecipeInput accepts a realistic recipe with allowed punctuation", () => {
   const recipe = "Grandma's Chili - 1 lb ground beef, 1 can tomatoes, 2 cups beans, salt, pepper. Makes 6 servings.";
   assert.doesNotThrow(() => sanitizeRecipeInput(recipe));
+});
+
+// ── Multi-line recipe text ──
+
+test("sanitizeRecipeInput accepts multi-line recipe text with newlines and section headings", () => {
+  // "Instructions:" is a common recipe section heading and must not be blocked
+  const recipe = "Chicken Soup\n\nIngredients:\n- 1 lb chicken\n- 2 cups broth\n\nInstructions:\n1. Boil chicken.\n2. Add broth.";
+  assert.doesNotThrow(() => sanitizeRecipeInput(recipe));
+});
+
+test("sanitizeRecipeInput accepts recipe text with carriage-return/newline pairs", () => {
+  const recipe = "Pasta Sauce\r\n1 can tomatoes\r\n1 onion\r\n";
+  assert.doesNotThrow(() => sanitizeRecipeInput(recipe));
+});
+
+test("sanitizeRecipeInput accepts recipe text with tabs", () => {
+  const recipe = "Chili Recipe\n\t500g beef\n\t1 can beans";
+  assert.doesNotThrow(() => sanitizeRecipeInput(recipe));
+});
+
+test("sanitizeRecipeInput collapses 3+ consecutive newlines to 2", () => {
+  const recipe = "Chicken Soup\n\n\n\nIngredients:\n- 1 lb chicken";
+  const result = sanitizeRecipeInput(recipe);
+  assert.ok(!result.includes("\n\n\n"), "Should not contain 3+ consecutive newlines");
+});
+
+test("sanitizeRecipeInput rejects null bytes even in multi-line recipe", () => {
+  assert.throws(
+    () => sanitizeRecipeInput("Chicken\x00Soup\nIngredients"),
+    (err) => err.code === "invalid-argument"
+  );
+});
+
+test("validateRecipeInput returns recipe-specific error messages", () => {
+  assert.equal(validateRecipeInput(""), "Please enter a recipe");
+  assert.equal(validateRecipeInput("   "), "Please enter a recipe");
+  assert.equal(validateRecipeInput("x"), "Recipe must be at least 2 characters");
 });

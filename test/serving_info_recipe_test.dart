@@ -48,5 +48,28 @@ void main() {
       expect(r.increased().count, 1.5);
       expect(r.decreased().count, 0.5);
     });
+
+    test('gramsPerServing is null when not provided', () {
+      final r = ServingInfo.recipe(base: base);
+      expect(r.gramsPerServing, isNull);
+    });
+
+    test('rowLabel with null gramsPerServing omits the weight', () {
+      final r = ServingInfo.recipe(base: base);
+      expect(r.rowLabel(), '1 serving');
+      expect(r.copyWith(count: 2).rowLabel(), '2 × 1 serving');
+    });
+
+    test('JSON round-trip with null gramsPerServing', () {
+      final r = ServingInfo.recipe(base: base, count: 1.5);
+      final json = r.toJson();
+      // gramsPerServing is not stored when null
+      expect(json.containsKey('gramsPerServing'), isFalse);
+      final restored = ServingInfo.fromJson(json);
+      expect(restored, isNotNull);
+      expect(restored!.source, 'recipe');
+      expect(restored.gramsPerServing, isNull);
+      expect(restored.count, 1.5);
+    });
   });
 }
