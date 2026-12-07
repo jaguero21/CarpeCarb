@@ -7,7 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0AB101E04FF3086CBC6F8D7A /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7802931045DDB5CE0D7A6E8 /* ShareViewController.swift */; };
 		0C1277AB705DA3EE5112C7F0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 0420356D91738E56387490CD /* PrivacyInfo.xcprivacy */; };
+		10AF11D0E20BB479D79A474B /* CarbShared in Frameworks */ = {isa = PBXBuildFile; productRef = 9A643B0F7C68975E0AEEDCF6 /* CarbShared */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		250470652F4FC03600AAEB6C /* CarbShared in Frameworks */ = {isa = PBXBuildFile; productRef = 250470642F4FC03600AAEB6C /* CarbShared */; };
 		2599376A2F5F655F008B6262 /* CloudSyncChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 259937672F5F655F008B6262 /* CloudSyncChannel.swift */; };
@@ -21,6 +23,7 @@
 		26E1DD2252B34F399E821FDB /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = AEB651624A3E8E57A5A76002 /* GoogleService-Info.plist */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		494AB0641B14D64D6BC7BAC3 /* CarpeCarb Share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F2872A1BF22CFE88146EF326 /* CarpeCarb Share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		57E9FA4A05065D3B19965861 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 33D2A47D183367667B0F0E0F /* Pods_RunnerTests.framework */; };
 		68CC9F86A8F789C115881921 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A7007933203FAF800DB68673 /* Pods_Runner.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
@@ -28,6 +31,8 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		B89D856428C2D0DFA9ECA1F3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36916A9A4A520E91C14F37D8 /* Foundation.framework */; };
+		BF48E72FDCAE7BE3B72E9DB2 /* OcrChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DCF97C8B2DA0EE20484F8BD /* OcrChannel.swift */; };
 		CW0001A1 /* CarbWiseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CW0001A2 /* CarbWiseWidget.swift */; };
 		CW0001A3 /* CarbWiseWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CW0001A4 /* CarbWiseWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CW0001P3 /* CarbShared in Frameworks */ = {isa = PBXBuildFile; productRef = CW0001P2 /* CarbShared */; };
@@ -38,6 +43,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		32F54E663B0E37D68905D471 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D3E4964D5ADE9F320A4E15FA;
+			remoteInfo = "CarpeCarb Share";
+		};
 		331C8085294A63A400263BE5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
@@ -72,6 +84,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				CW0001A3 /* CarbWiseWidgetExtension.appex in Embed Foundation Extensions */,
+				494AB0641B14D64D6BC7BAC3 /* CarpeCarb Share.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -95,9 +108,11 @@
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		33D2A47D183367667B0F0E0F /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		36916A9A4A520E91C14F37D8 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		3970624EEE7F80E7B4EC0E27 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		4CF5C7BCAA910745478C1CE0 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		5DCF97C8B2DA0EE20484F8BD /* OcrChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OcrChannel.swift; sourceTree = "<group>"; };
 		6469B13834DFCD1DC1A66C8C /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		6AAA481156C1369081B29DAF /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -111,6 +126,7 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A05E471DB56058F1AB8B66A2 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A7007933203FAF800DB68673 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8BB0311FCC3CAB43A754DEA /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AEB651624A3E8E57A5A76002 /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "Runner/GoogleService-Info.plist"; sourceTree = "<group>"; };
@@ -119,8 +135,11 @@
 		CW0001A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		CW0001A6 /* CarbWiseWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CarbWiseWidgetExtension.entitlements; sourceTree = "<group>"; };
 		CW0001A7 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Runner.entitlements; path = Runner/Runner.entitlements; sourceTree = "<group>"; };
+		ED648901B2EEFE2F17B56CB7 /* CarpeCarb-Share.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = "CarpeCarb-Share.entitlements"; sourceTree = "<group>"; };
 		EF72A99D136AC194EB9BF323 /* Pods-Runner.alpha.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.alpha.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.alpha.xcconfig"; sourceTree = "<group>"; };
+		F2872A1BF22CFE88146EF326 /* CarpeCarb Share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "CarpeCarb Share.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F452E01737226AA29BB4C808 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
+		F7802931045DDB5CE0D7A6E8 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		SI0001A1 /* CarbIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbIntents.swift; sourceTree = "<group>"; };
 		SI0001A2 /* CarpeCarbShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarpeCarbShortcuts.swift; sourceTree = "<group>"; };
 		SI0001A3 /* SiriAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriAuth.swift; sourceTree = "<group>"; };
@@ -150,6 +169,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				CW0001P3 /* CarbShared in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F50ACC136917D190EAF62438 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B89D856428C2D0DFA9ECA1F3 /* Foundation.framework in Frameworks */,
+				10AF11D0E20BB479D79A474B /* CarbShared in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -202,6 +230,7 @@
 				FFA7F39E88CD0D98888AC09C /* Frameworks */,
 				CW0001F1 /* CarbWiseWidget */,
 				AEB651624A3E8E57A5A76002 /* GoogleService-Info.plist */,
+				A00E72FF57027B6BDBB5942D /* CarpeCarb Share */,
 			);
 			sourceTree = "<group>";
 		};
@@ -211,6 +240,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				CW0001A4 /* CarbWiseWidgetExtension.appex */,
+				F2872A1BF22CFE88146EF326 /* CarpeCarb Share.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -234,8 +264,28 @@
 				259939112F625341008B6262 /* CloudSyncChannel-ErrorHandling.md */,
 				259939152F62546A008B6262 /* CloudSyncStore-ThreadSafety.md */,
 				0420356D91738E56387490CD /* PrivacyInfo.xcprivacy */,
+				5DCF97C8B2DA0EE20484F8BD /* OcrChannel.swift */,
 			);
 			path = Runner;
+			sourceTree = "<group>";
+		};
+		A00E72FF57027B6BDBB5942D /* CarpeCarb Share */ = {
+			isa = PBXGroup;
+			children = (
+				F7802931045DDB5CE0D7A6E8 /* ShareViewController.swift */,
+				A05E471DB56058F1AB8B66A2 /* Info.plist */,
+				ED648901B2EEFE2F17B56CB7 /* CarpeCarb-Share.entitlements */,
+			);
+			name = "CarpeCarb Share";
+			path = "CarpeCarb Share";
+			sourceTree = "<group>";
+		};
+		A16BE8346B750F28BDC65B63 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				36916A9A4A520E91C14F37D8 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		CW0001F1 /* CarbWiseWidget */ = {
@@ -260,6 +310,7 @@
 			children = (
 				A7007933203FAF800DB68673 /* Pods_Runner.framework */,
 				33D2A47D183367667B0F0E0F /* Pods_RunnerTests.framework */,
+				A16BE8346B750F28BDC65B63 /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -306,6 +357,7 @@
 			);
 			dependencies = (
 				CW0001B2 /* PBXTargetDependency */,
+				EF9C1690F7CF39D42007DB36 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
@@ -330,6 +382,26 @@
 			);
 			productName = CarbWiseWidgetExtension;
 			productReference = CW0001A4 /* CarbWiseWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		D3E4964D5ADE9F320A4E15FA /* CarpeCarb Share */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 71204179E8D8C1B5338ADE14 /* Build configuration list for PBXNativeTarget "CarpeCarb Share" */;
+			buildPhases = (
+				F02585B4483D70B6580870DF /* Sources */,
+				F50ACC136917D190EAF62438 /* Frameworks */,
+				96802897904E00D34D390FFD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "CarpeCarb Share";
+			packageProductDependencies = (
+				9A643B0F7C68975E0AEEDCF6 /* CarbShared */,
+			);
+			productName = "CarpeCarb Share";
+			productReference = F2872A1BF22CFE88146EF326 /* CarpeCarb Share.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -375,12 +447,20 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				CW0001C1 /* CarbWiseWidgetExtension */,
+				D3E4964D5ADE9F320A4E15FA /* CarpeCarb Share */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		331C807F294A63A400263BE5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		96802897904E00D34D390FFD /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -565,6 +645,7 @@
 				SI0001B3 /* SiriAuth.swift in Sources */,
 				SI0001B4 /* SiriBufferChannel.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
+				BF48E72FDCAE7BE3B72E9DB2 /* OcrChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -574,6 +655,14 @@
 			files = (
 				CW0001A1 /* CarbWiseWidget.swift in Sources */,
 				2599391E2F625652008B6262 /* AppGroupConfig.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F02585B4483D70B6580870DF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0AB101E04FF3086CBC6F8D7A /* ShareViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -589,6 +678,12 @@
 			isa = PBXTargetDependency;
 			target = CW0001C1 /* CarbWiseWidgetExtension */;
 			targetProxy = CW0001B1 /* PBXContainerItemProxy */;
+		};
+		EF9C1690F7CF39D42007DB36 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "CarpeCarb Share";
+			target = D3E4964D5ADE9F320A4E15FA /* CarpeCarb Share */;
+			targetProxy = 32F54E663B0E37D68905D471 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -612,6 +707,31 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		17FC09BC1B3207BEEF1B0E8B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "CarpeCarb Share/CarpeCarb-Share.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4NWCR79S38;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "CarpeCarb Share/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jamesaguero.mycarbtracker.CarpeCarb-Share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -856,6 +976,30 @@
 			};
 			name = Profile;
 		};
+		58AC4FD66E9B4F7CE06CCD07 /* alpha */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "CarpeCarb Share/CarpeCarb-Share.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4NWCR79S38;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "CarpeCarb Share/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jamesaguero.mycarbtracker.CarpeCarb-Share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = alpha;
+		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1032,6 +1176,30 @@
 			};
 			name = Release;
 		};
+		C04641CC8D5139974917E17E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "CarpeCarb Share/CarpeCarb-Share.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4NWCR79S38;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "CarpeCarb Share/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jamesaguero.mycarbtracker.CarpeCarb-Share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		CW0001G2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
@@ -1122,6 +1290,30 @@
 			};
 			name = alpha;
 		};
+		DEDB2284FEEE9F4C5BFD32A6 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "CarpeCarb Share/CarpeCarb-Share.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4NWCR79S38;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "CarpeCarb Share/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jamesaguero.mycarbtracker.CarpeCarb-Share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1132,6 +1324,17 @@
 				331C8089294A63A400263BE5 /* Release */,
 				25D81D632F43FF8D0088C7CF /* alpha */,
 				331C808A294A63A400263BE5 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		71204179E8D8C1B5338ADE14 /* Build configuration list for PBXNativeTarget "CarpeCarb Share" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C04641CC8D5139974917E17E /* Release */,
+				17FC09BC1B3207BEEF1B0E8B /* Debug */,
+				58AC4FD66E9B4F7CE06CCD07 /* alpha */,
+				DEDB2284FEEE9F4C5BFD32A6 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1181,6 +1384,11 @@
 /* Begin XCSwiftPackageProductDependency section */
 		250470642F4FC03600AAEB6C /* CarbShared */ = {
 			isa = XCSwiftPackageProductDependency;
+			productName = CarbShared;
+		};
+		9A643B0F7C68975E0AEEDCF6 /* CarbShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 250470632F4FC03600AAEB6C /* XCLocalSwiftPackageReference "CarbShared" */;
 			productName = CarbShared;
 		};
 		CW0001P2 /* CarbShared */ = {

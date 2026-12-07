@@ -537,6 +537,41 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     } else {
       await _importSiriLoggedItems();
     }
+    await _checkSharedRecipeText();
+  }
+
+  /// Checks the App Group UserDefaults for text written by the share
+  /// extension.  If present, clears the slot and pushes [RecipeInputScreen]
+  /// pre-filled with the text so the user can analyse the shared recipe.
+  Future<void> _checkSharedRecipeText() async {
+    if (!mounted) return;
+    final text =
+        await HomeWidget.getWidgetData<String>(StorageKeys.sharedRecipeText);
+    if (text == null || text.isEmpty) return;
+    // Clear immediately so a second resume doesn't re-open the same recipe.
+    await HomeWidget.saveWidgetData<String?>(
+        StorageKeys.sharedRecipeText, null);
+    if (!mounted) return;
+    final item = await Navigator.of(context).push<FoodItem?>(
+      MaterialPageRoute(
+        builder: (_) => RecipeInputScreen(
+          initialText: text,
+          premiumService: _premiumService,
+        ),
+      ),
+    );
+    if (!mounted || item == null) return;
+    setState(() {
+      foodItems.insert(0, item);
+      _markArriving([item]);
+      showingDailyTotal = false;
+    });
+    HapticFeedback.lightImpact();
+    unawaited(_saveData());
+    unawaited(_updateWidget());
+    if (_premiumService.isHealthSyncEnabled) {
+      _writeToHealthKit(item);
+    }
   }
 
   Future<void> _checkWidgetLaunch() async {
