@@ -72,7 +72,9 @@ class ServingPicker extends StatelessWidget {
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  'servings of what was looked up',
+                  value.isRecipe && value.gramsPerServing != null
+                      ? 'servings (~${value.gramsPerServing!.round()} g each)'
+                      : 'servings of what was looked up',
                   style: theme.textTheme.bodySmall,
                 ),
               ),

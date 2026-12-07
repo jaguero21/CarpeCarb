@@ -61,6 +61,35 @@ void main() {
     expect(find.text('1'), findsOneWidget);
   });
 
+  testWidgets('recipe: shows weight per serving instead of "servings of what was looked up"',
+      (tester) async {
+    await pump(
+        tester, ServingInfo.recipe(base: const Nutrients(carbs: 15), gramsPerServing: 350));
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    expect(find.text('servings of what was looked up'), findsNothing);
+    expect(find.text('servings (~350 g each)'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+  });
+
+  testWidgets('recipe: stepper buttons change count', (tester) async {
+    final changes = await pump(
+        tester, ServingInfo.recipe(base: const Nutrients(carbs: 15), gramsPerServing: 350));
+    await tester.tap(find.bySemanticsLabel('More servings'));
+    expect(changes.last.count, 1.5);
+    await tester.tap(find.bySemanticsLabel('Fewer servings'));
+    expect(changes.last.count, 0.5);
+  });
+
+  testWidgets('recipe: accessibility label includes the weight', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(
+        tester, ServingInfo.recipe(base: const Nutrients(carbs: 15), gramsPerServing: 350));
+    expect(tester.getSemantics(find.text('1')), matchesSemantics(value: '1 serving'));
+    expect(find.bySemanticsLabel('More servings'), findsOneWidget);
+    expect(find.bySemanticsLabel('Fewer servings'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('VoiceOver: each stepper node is a button with a working tap action', (tester) async {
     final handle = tester.ensureSemantics();
     final changes = await pump(tester, usda);
