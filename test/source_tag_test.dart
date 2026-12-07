@@ -18,9 +18,15 @@ void main() {
     }
   }
 
-  testWidgets('the tag shows its label', (tester) async {
+  testWidgets('the USDA tag shows its label', (tester) async {
     await tester.pumpWidget(const MaterialApp(
         home: Scaffold(body: Center(child: SourceTag(FoodSource.usda)))));
     expect(find.text('USDA'), findsOneWidget);
+  });
+
+  testWidgets('the Recipe tag shows its label', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: Center(child: SourceTag(FoodSource.recipe)))));
+    expect(find.text('Recipe'), findsOneWidget);
   });
 }
