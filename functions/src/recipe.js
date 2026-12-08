@@ -68,7 +68,9 @@ async function analyzeRecipe(sanitized, apiKey, { fetchImpl = fetch, sleep = (ms
                   '"carbs", "protein", "fat", "fiber", "calories" — all numbers for the full ingredient quantity as given), ' +
                   '"citations" (array of strings, your sources). ' +
                   "All numeric fields must be plain numbers — no units, no strings. " +
-                  "Set a numeric field to null only when you have no reliable source for that value. " +
+                  "IMPORTANT: You MUST provide numeric values for carbs, protein, fat, fiber, and calories for every ingredient AND for perServing. " +
+                  "Common foods like rice, sugar, milk, flour, beans, pasta, bread, and fruit have well-established USDA values — never return null for these. " +
+                  "Use null ONLY for negligible-quantity garnishes (a pinch of salt, a sprig of herbs) where the nutritional contribution is essentially zero. " +
                   "Never invent numbers: people use these values to dose insulin. A wrong number is worse than none. " +
                   'Example: {"name":"Grandma\'s Chili","totalYield":{"amount":6,"unit":"servings","gramsPerServing":350},' +
                   '"perServing":{"carbs":32.5,"protein":28.0,"fat":12.3,"fiber":8.1,"calories":350},' +
@@ -182,19 +184,8 @@ async function analyzeRecipe(sanitized, apiKey, { fetchImpl = fetch, sleep = (ms
         throw new HttpsError("internal", "Could not analyze recipe");
       }
 
-      const perServing = parsed.perServing || {};
-      const carbsVal = parseNum(perServing.carbs);
-      if (carbsVal === null) {
-        console.error(`Could not parse perServing.carbs from recipe response (attempt ${attempt}/${maxAttempts})`);
-        if (attempt < maxAttempts) {
-          await sleep(attempt * 1000);
-          continue;
-        }
-        throw new HttpsError("internal", "Could not analyze recipe");
-      }
-
       const totalYield = parsed.totalYield || {};
-      const yieldAmount = parseNum(totalYield.amount);
+      const yieldAmount = parseNum(totalYield.amount) ?? 1;
       const gramsPerServing = parseNum(totalYield.gramsPerServing);
 
       const ingredients = Array.isArray(parsed.ingredients)
@@ -210,21 +201,59 @@ async function analyzeRecipe(sanitized, apiKey, { fetchImpl = fetch, sleep = (ms
             }))
         : [];
 
-      console.log(`Recipe analyzed: ${ingredients.length} ingredient(s), ${yieldAmount ?? "?"} serving(s)`);
+      // Prefer the AI's perServing values; fall back to summing ingredients
+      // and dividing by yield when the AI returns nulls.
+      const perServing = parsed.perServing || {};
+      let carbsVal = parseNum(perServing.carbs);
+      let proteinVal = parseNum(perServing.protein);
+      let fatVal = parseNum(perServing.fat);
+      let fiberVal = parseNum(perServing.fiber);
+      let caloriesVal = parseNum(perServing.calories);
+
+      if (carbsVal === null && ingredients.length > 0) {
+        const sum = (field) => {
+          let total = 0;
+          let any = false;
+          for (const ing of ingredients) {
+            if (ing[field] !== null) { total += ing[field]; any = true; }
+          }
+          return any ? total : null;
+        };
+        const divide = (total) => total !== null ? Math.round((total / yieldAmount) * 10) / 10 : null;
+        carbsVal = divide(sum("carbs"));
+        if (proteinVal === null) proteinVal = divide(sum("protein"));
+        if (fatVal === null) fatVal = divide(sum("fat"));
+        if (fiberVal === null) fiberVal = divide(sum("fiber"));
+        if (caloriesVal === null) caloriesVal = divide(sum("calories"));
+        if (carbsVal !== null) {
+          console.log(`perServing computed from ${ingredients.length} ingredient(s) / ${yieldAmount} serving(s)`);
+        }
+      }
+
+      if (carbsVal === null) {
+        console.error(`Could not parse perServing.carbs from recipe response (attempt ${attempt}/${maxAttempts}), perServing=${JSON.stringify(perServing)}, parsed keys=${Object.keys(parsed).join(",")}`);
+        if (attempt < maxAttempts) {
+          await sleep(attempt * 1000);
+          continue;
+        }
+        throw new HttpsError("internal", "Could not analyze recipe");
+      }
+
+      console.log(`Recipe analyzed: ${ingredients.length} ingredient(s), ${yieldAmount} serving(s)`);
 
       return {
         name: String(parsed.name || "Recipe"),
         totalYield: {
-          amount: yieldAmount ?? 1,
+          amount: yieldAmount,
           unit: String(totalYield.unit || "servings"),
           gramsPerServing: gramsPerServing !== null ? gramsPerServing : null,
         },
         perServing: {
           carbs: carbsVal,
-          protein: parseNum(perServing.protein),
-          fat: parseNum(perServing.fat),
-          fiber: parseNum(perServing.fiber),
-          calories: parseNum(perServing.calories),
+          protein: proteinVal,
+          fat: fatVal,
+          fiber: fiberVal,
+          calories: caloriesVal,
         },
         ingredients,
         citations,

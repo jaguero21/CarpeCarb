@@ -211,9 +211,9 @@ class RecipeService {
       client.connectionTimeout = const Duration(seconds: 60);
       try {
         final request = await client.postUrl(Uri.parse(_functionUrl));
-        request.headers.set('Content-Type', 'application/json');
+        request.headers.set('Content-Type', 'application/json; charset=utf-8');
         request.headers.set('Authorization', 'Bearer $idToken');
-        request.write(body);
+        request.add(utf8.encode(body));
 
         final response =
             await request.close().timeout(const Duration(seconds: 90));

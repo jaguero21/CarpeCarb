@@ -1,28 +1,27 @@
 import UIKit
-import Social
 import Vision
 
-/// Share extension entry point.  Accepts plain-text or image items; for
-/// images it runs on-device OCR (Vision) so the extracted recipe text lands
-/// in the same App Group UserDefaults slot that text shares use.  The app
-/// reads and clears `sharedRecipeText` on every resume.
-class ShareViewController: SLComposeServiceViewController {
+/// No-UI share extension.  Grabs the shared text (or runs OCR on an image),
+/// saves it to the App Group UserDefaults, then completes.  The main app
+/// picks up the text on its next resume and shows the Recipe Analysis screen
+/// pre-filled.
+class ShareViewController: UIViewController {
 
     private let appGroupID = "group.com.carpecarb.shared"
     private let sharedRecipeTextKey = "sharedRecipeText"
 
-    // MARK: - SLComposeServiceViewController
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        handleIncomingItems()
+    }
 
-    override func isContentValid() -> Bool { true }
-
-    override func didSelectPost() {
+    private func handleIncomingItems() {
         guard let item = extensionContext?.inputItems.first as? NSExtensionItem,
               let attachments = item.attachments else {
-            extensionContext?.completeRequest(returningItems: nil)
+            done()
             return
         }
 
-        // Prefer plain text; fall back to an image if none found.
         if let textProvider = attachments.first(where: {
             $0.hasItemConformingToTypeIdentifier("public.plain-text")
         }) {
@@ -60,18 +59,13 @@ class ShareViewController: SLComposeServiceViewController {
                 self?.recognizeText(in: cgImage)
             }
         } else {
-            extensionContext?.completeRequest(returningItems: nil)
+            done()
         }
     }
-
-    override func configurationItems() -> [Any]! { [] }
-
-    // MARK: - Helpers
 
     private func recognizeText(in cgImage: CGImage) {
         let request = VNRecognizeTextRequest { [weak self] request, error in
             if error != nil {
-                // OCR failed; complete the extension with empty text rather than hanging.
                 self?.writeAndComplete("")
                 return
             }
@@ -86,7 +80,6 @@ class ShareViewController: SLComposeServiceViewController {
         do {
             try handler.perform([request])
         } catch {
-            // handler.perform threw synchronously (e.g. invalid image); complete with empty text.
             writeAndComplete("")
         }
     }
@@ -97,6 +90,12 @@ class ShareViewController: SLComposeServiceViewController {
             defaults.set(text, forKey: sharedRecipeTextKey)
             defaults.synchronize()
         }
+        DispatchQueue.main.async { [weak self] in
+            self?.done()
+        }
+    }
+
+    private func done() {
         extensionContext?.completeRequest(returningItems: nil)
     }
 }

@@ -279,6 +279,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     _watchForLatePurchases();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeShowDisclaimer();
+      // Check for shared recipe text on cold start (e.g. opened via share
+      // extension URL scheme).  The resume lifecycle handler covers the
+      // warm-start case; this covers the cold-start case.
+      _checkSharedRecipeText();
     });
   }
 
@@ -549,9 +553,13 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
         await HomeWidget.getWidgetData<String>(StorageKeys.sharedRecipeText);
     if (text == null || text.isEmpty) return;
     // Clear immediately so a second resume doesn't re-open the same recipe.
-    await HomeWidget.saveWidgetData<String?>(
-        StorageKeys.sharedRecipeText, null);
+    // Use empty string instead of null — NSUserDefaults rejects nil values.
+    await HomeWidget.saveWidgetData<String>(
+        StorageKeys.sharedRecipeText, '');
     if (!mounted) return;
+    // Dismiss the keyboard before navigating so the TextInput system doesn't
+    // collide with RecipeInputScreen's text field.
+    FocusManager.instance.primaryFocus?.unfocus();
     final item = await Navigator.of(context).push<FoodItem?>(
       MaterialPageRoute(
         builder: (_) => RecipeInputScreen(
