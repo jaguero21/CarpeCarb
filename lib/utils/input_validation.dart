@@ -15,7 +15,7 @@ class InputValidation {
   /// (pasted from websites, OCR output, shared from apps) always contains them:
   /// newlines for structure, colons for section labels like "Ingredients:".
   static final RegExp _allowedRecipe =
-      RegExp(r"""^[\p{L}\p{M}\p{N} \-,.()&%'/"+\n\r\t:]+$""", unicode: true);
+      RegExp(r"""^[\p{L}\p{M}\p{N} \-,.()&%'/"+\n\r\t:;!?*#@°×\[\]{}=~|\\/<>_^]+$""", unicode: true);
 
   static final RegExp _hasLetter = RegExp(r'\p{L}', unicode: true);
 
@@ -47,7 +47,11 @@ class InputValidation {
     if (normalized.length > 5000) {
       return 'Recipe is too long (max 5000 characters)';
     }
-    if (!_allowedRecipe.hasMatch(normalized)) {
+    // No character allowlist for recipes — web-pasted text can contain any
+    // Unicode character (bullets, arrows, emoji, smart quotes, etc.). The
+    // blocked-word check and length limit are sufficient for prompt safety.
+    // Null bytes are the one hard reject — they break C-string APIs.
+    if (normalized.contains('\x00')) {
       return 'Please use only letters, numbers, and common punctuation';
     }
     if (_blockedRecipe.hasMatch(normalized) ||
@@ -110,6 +114,12 @@ class InputValidation {
         .replaceAll(RegExp('[\u2019\u2018\u02BC\u02B9\u02C8\u00B4\u02CA\u02CB\uFF07\u055A\u05F3\u2032]'), "'")
         .replaceAll(RegExp('[\u201C\u201D\u201E\u2033\uFF02]'), '"')
         .replaceAll(RegExp('[\u2013\u2014\u2212]'), '-')
+        // Normalize all Unicode whitespace (non-breaking spaces, em/en spaces,
+        // thin spaces, etc.) to regular spaces. These are invisible but very
+        // common when pasting from websites. Preserve \n, \r, \t.
+        .replaceAll(RegExp('[\u00A0\u2000-\u200A\u202F\u205F\u3000]'), ' ')
+        // Strip zero-width characters that sneak in from web copy-paste.
+        .replaceAll(RegExp('[\u200B\u200C\u200D\uFEFF]'), '')
         .trim()
         .replaceAll(RegExp(' +'), ' ')
         // Collapse 3+ consecutive newlines to 2 (preserve structure, remove

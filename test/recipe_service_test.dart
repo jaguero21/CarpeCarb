@@ -56,11 +56,14 @@ void main() {
       expect(y.gramsPerServing, isNull);
     });
 
-    test('throws on missing amount', () {
-      expect(
-        () => RecipeYield.fromJson({'unit': 'servings'}),
-        throwsA(isA<Exception>()),
-      );
+    test('defaults missing amount to 1 and missing unit to servings', () {
+      final y = RecipeYield.fromJson({'unit': 'servings'});
+      expect(y.amount, 1.0);
+      expect(y.unit, 'servings');
+
+      final y2 = RecipeYield.fromJson({'amount': 4});
+      expect(y2.amount, 4.0);
+      expect(y2.unit, 'servings');
     });
 
     test('throws on non-map input', () {

@@ -32,13 +32,10 @@ class RecipeYield {
     }
     final amount = json['amount'];
     final unit = json['unit'];
-    if (amount is! num || unit is! String) {
-      throw const UserFacingException('Invalid recipe response. Please try again.');
-    }
     final gps = json['gramsPerServing'];
     return RecipeYield(
-      amount: amount.toDouble(),
-      unit: unit,
+      amount: amount is num ? amount.toDouble() : 1,
+      unit: unit is String ? unit : 'servings',
       gramsPerServing: gps is num ? gps.toDouble() : null,
     );
   }
@@ -66,14 +63,13 @@ class RecipeIngredient {
       throw const UserFacingException('Invalid recipe response. Please try again.');
     }
     final name = json['name'];
-    final carbs = json['carbs'];
-    if (name is! String || carbs is! num) {
+    if (name is! String) {
       throw const UserFacingException('Invalid recipe response. Please try again.');
     }
     double? opt(Object? v) => v is num ? v.toDouble() : null;
     return RecipeIngredient(
       name: name,
-      carbs: carbs.toDouble(),
+      carbs: opt(json['carbs']) ?? 0,
       protein: opt(json['protein']),
       fat: opt(json['fat']),
       fiber: opt(json['fiber']),
@@ -106,7 +102,6 @@ class RecipeResult {
     if (root == null) {
       throw const UserFacingException('Invalid recipe response. Please try again.');
     }
-    // The callable wrapper puts the payload under 'result' (or 'data').
     final result = root['result'] ?? root['data'];
     if (result is! Map) {
       throw const UserFacingException('Invalid recipe response. Please try again.');
@@ -117,8 +112,7 @@ class RecipeResult {
       throw const UserFacingException('Invalid recipe response. Please try again.');
     }
 
-    final perServingRaw = result['perServing'];
-    final perServing = Nutrients.fromJson(perServingRaw);
+    final perServing = Nutrients.fromJson(result['perServing']);
     if (perServing == null) {
       throw const UserFacingException('Invalid recipe response. Please try again.');
     }

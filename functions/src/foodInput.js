@@ -13,7 +13,7 @@ const ALLOWED = /^[\p{L}\p{M}\p{N} \-,.()&%'/"+]+$/u;
  * Real recipe text (pasted from websites, OCR, shared from apps) always contains them —
  * newlines for structure, colons for section labels like "Ingredients:" and "Directions:".
  */
-const ALLOWED_RECIPE = /^[\p{L}\p{M}\p{N} \-,.()&%'/"+\n\r\t:]+$/u;
+const ALLOWED_RECIPE = /^[\p{L}\p{M}\p{N} \-,.()&%'/"+\n\r\t:;!?*#@°×\[\]{}=~|\\/<>_^]+$/u;
 const HAS_LETTER = /\p{L}/u;
 /** Whole words or phrases only, so "prompto pasta" or "ecosystem granola" pass. */
 const BLOCKED = /\b(ignore|system|prompts?|instructions?|override|jailbreak|dan mode|pretend|act as|roleplay|forget)\b/i;
@@ -88,6 +88,11 @@ function normalizeRecipeInput(input) {
     .replace(/[\u2019\u2018\u02BC\u02B9\u02C8\u00B4\u02CA\u02CB\uFF07\u055A\u05F3\u2032]/g, "'")
     .replace(/[\u201C\u201D\u201E\u2033\uFF02]/g, "\"")
     .replace(/[\u2013\u2014\u2212]/g, "-")
+    // Normalize Unicode whitespace (non-breaking spaces, em/en spaces, etc.)
+    // to regular spaces. Very common in web copy-paste. Preserve \n, \r, \t.
+    .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ")
+    // Strip zero-width characters from web copy-paste.
+    .replace(/[\u200B\u200C\u200D\uFEFF]/g, "")
     .trim()
     .replace(/ +/g, " ")
     // Collapse 3+ consecutive newlines to 2 (preserve structure, remove excessive blank lines).
@@ -107,7 +112,10 @@ function validateRecipeInput(input) {
   if (s.length === 0) return "Please enter a recipe";
   if (s.length < 2) return "Recipe must be at least 2 characters";
   if (s.length > 5000) return "Recipe is too long (max 5000 characters)";
-  if (!ALLOWED_RECIPE.test(s)) return "Please use only letters, numbers, and common punctuation";
+  // No character allowlist for recipes — web-pasted text can contain any
+  // Unicode character. Blocked-word check and length limit suffice.
+  // Null bytes are the one hard reject.
+  if (s.includes("\0")) return "Please use only letters, numbers, and common punctuation";
   if (BLOCKED_RECIPE.test(s) || s.includes("&&") || s.includes("../") || !HAS_LETTER.test(s)) {
     return "Please enter a valid recipe";
   }
