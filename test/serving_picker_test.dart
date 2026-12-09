@@ -67,7 +67,7 @@ void main() {
         tester, ServingInfo.recipe(base: const Nutrients(carbs: 15), gramsPerServing: 350));
     expect(find.byType(DropdownButton<String>), findsNothing);
     expect(find.text('servings of what was looked up'), findsNothing);
-    expect(find.text('servings (~350 g each)'), findsOneWidget);
+    expect(find.text('~350 g each'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
   });
 

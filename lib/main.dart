@@ -1995,26 +1995,15 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
 
     Widget divider() => Container(
           width: 1,
-          height: 32,
+          height: 28,
           color: Theme.of(context)
               .colorScheme
               .onSurfaceVariant
               .withValues(alpha: 0.15),
         );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-            blurRadius: 6,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         children: [
           col('Protein', protein, proteinGoal),
@@ -2409,7 +2398,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                     _switchToPage(1);
                   },
                   child: Container(
-                    padding: const EdgeInsets.all(32),
+                    padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       color: isDark ? AppColors.darkSurface : Colors.white,
                       borderRadius: BorderRadius.circular(24),
@@ -2482,7 +2471,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           // Large carb number
                           RichText(
                             text: TextSpan(
@@ -2493,7 +2482,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                                       : foodItems.first.carbs
                                           .toStringAsFixed(1),
                                   style: TextStyle(
-                                    fontSize: 64,
+                                    fontSize: 48,
                                     fontWeight: FontWeight.w300,
                                     color:
                                         Theme.of(context).colorScheme.onSurface,
@@ -2502,7 +2491,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                                 TextSpan(
                                   text: 'g',
                                   style: TextStyle(
-                                    fontSize: 30,
+                                    fontSize: 22,
                                     fontWeight: FontWeight.w300,
                                     color: Theme.of(context)
                                         .colorScheme
@@ -2513,7 +2502,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                             ),
                           ),
                           if (dailyCarbGoal != null) ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Text(
                               totalCarbs > dailyCarbGoal!
                                   ? '${(totalCarbs - dailyCarbGoal!).toStringAsFixed(0)}g over goal'
@@ -2527,7 +2516,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                                         .onSurfaceVariant,
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 10),
                             // Linear progress bar
                             ClipRRect(
                               borderRadius: BorderRadius.circular(4),
@@ -2546,6 +2535,22 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                               ),
                             ),
                           ],
+                          // Macro strip inside the hero card
+                          if (_premiumService.isMacrosEnabled &&
+                              foodItems.any((i) => i.hasMacros)) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 14),
+                              child: Divider(
+                                height: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(alpha: 0.12),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            _buildMacroStrip(isDark),
+                          ],
                         ],
                       ),
                     ),
@@ -2554,16 +2559,9 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
 
                 const SizedBox(height: 16),
 
-                // Macro totals strip (premium, only when data exists)
-                if (_premiumService.isMacrosEnabled &&
-                    foodItems.any((i) => i.hasMacros)) ...[
-                  _buildMacroStrip(isDark),
-                  const SizedBox(height: 16),
-                ],
-
                 // Input Card
                 Container(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: isDark ? AppColors.darkSurface : Colors.white,
                     borderRadius: BorderRadius.circular(24),
@@ -2578,43 +2576,75 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                   ),
                   child: Column(
                     children: [
-                      TextField(
-                        controller: _foodController,
-                        focusNode: _foodFocusNode,
-                        textInputAction: (_isManualEntryMode &&
-                                _premiumService.isManualEntryEnabled)
-                            ? TextInputAction.next
-                            : TextInputAction.done,
-                        decoration: InputDecoration(
-                          hintText: _isManualEntryMode
-                              ? 'Food name'
-                              : 'What did you eat?',
-                          hintStyle: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant
-                                .withValues(alpha: 0.5),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
-                          ),
-                        ),
-                        onSubmitted: (_) => _focusNextHomeInput(),
-                        onTapOutside: (_) => _dismissKeyboard(),
-                      ),
                       if (_isManualEntryMode &&
-                          _premiumService.isManualEntryEnabled) ...[
-                        const SizedBox(height: 12),
+                          _premiumService.isManualEntryEnabled)
+                        // Manual mode: food name + carbs side by side
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _foodController,
+                                focusNode: _foodFocusNode,
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  hintText: 'Food name',
+                                  hintStyle: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                        .withValues(alpha: 0.5),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                ),
+                                onSubmitted: (_) => _focusNextHomeInput(),
+                                onTapOutside: (_) => _dismissKeyboard(),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: 100,
+                              child: TextField(
+                                controller: _carbController,
+                                focusNode: _carbFocusNode,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true),
+                                textInputAction: TextInputAction.done,
+                                decoration: InputDecoration(
+                                  hintText: 'Carbs (g)',
+                                  suffixText: 'g',
+                                  hintStyle: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                        .withValues(alpha: 0.5),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                ),
+                                onSubmitted: (_) {
+                                  _dismissKeyboard();
+                                  _addManualFood();
+                                },
+                                onTapOutside: (_) => _dismissKeyboard(),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        // Lookup mode: single full-width food name field
                         TextField(
-                          controller: _carbController,
-                          focusNode: _carbFocusNode,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
+                          controller: _foodController,
+                          focusNode: _foodFocusNode,
                           textInputAction: TextInputAction.done,
                           decoration: InputDecoration(
-                            hintText: 'Carbs (g)',
-                            suffixText: 'g',
+                            hintText: "What's on your plate?",
                             hintStyle: TextStyle(
                               color: Theme.of(context)
                                   .colorScheme
@@ -2622,17 +2652,13 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                                   .withValues(alpha: 0.5),
                             ),
                             contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 14,
+                              horizontal: 16,
+                              vertical: 12,
                             ),
                           ),
-                          onSubmitted: (_) {
-                            _dismissKeyboard();
-                            _addManualFood();
-                          },
+                          onSubmitted: (_) => _focusNextHomeInput(),
                           onTapOutside: (_) => _dismissKeyboard(),
                         ),
-                      ],
                       if (_premiumService.isManualEntryEnabled) ...[
                         const SizedBox(height: 4),
                         EntryModeLink(
@@ -2641,91 +2667,136 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                         ),
                       ],
                       if (_quickChips.isNotEmpty) ...[
-                        // The 44 pt link already leaves ~12 pt below its text.
                         SizedBox(
                             height:
-                                _premiumService.isManualEntryEnabled ? 4 : 12),
+                                _premiumService.isManualEntryEnabled ? 4 : 8),
                         QuickLogChips(
                           chips: _quickChips,
                           onLog: _quickLog,
                           onRemoveRecent: _removeRecent,
                         ),
                       ],
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGradient,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.sage.withValues(alpha: 0.2),
-                                blurRadius: 15,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton(
-                            onPressed: isLoading
-                                ? null
-                                : ((_isManualEntryMode &&
-                                        _premiumService.isManualEntryEnabled)
-                                    ? _addManualFood
-                                    : _addFood),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
+                      const SizedBox(height: 12),
+                      // Add button + Recipe button in a row
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: AppColors.primaryGradient,
                                 borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        AppColors.sage.withValues(alpha: 0.2),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: ElevatedButton(
+                                onPressed: isLoading
+                                    ? null
+                                    : ((_isManualEntryMode &&
+                                            _premiumService
+                                                .isManualEntryEnabled)
+                                        ? _addManualFood
+                                        : _addFood),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  shadowColor: Colors.transparent,
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                child: isLoading
+                                    ? const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          SizedBox(
+                                            height: 20,
+                                            width: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          SizedBox(width: 10),
+                                          Flexible(
+                                            child: Text(
+                                              'Looking up…',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(Icons.add,
+                                              size: 20, color: Colors.white),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _isManualEntryMode
+                                                ? 'Add'
+                                                : 'Add Food',
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w500,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                               ),
                             ),
-                            child: isLoading
-                                ? const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      SizedBox(
-                                        height: 20,
-                                        width: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      SizedBox(width: 10),
-                                      Flexible(
-                                        child: Text(
-                                          'Looking up…',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w500,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.add,
-                                          size: 20, color: Colors.white),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        _isManualEntryMode ? 'Add' : 'Add Food',
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w500,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                           ),
-                        ),
+                          if (!isLoading) ...[
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              height: 48,
+                              child: Semantics(
+                                label: 'Recipe',
+                                button: true,
+                                excludeSemantics: true,
+                                child: OutlinedButton(
+                                  onPressed: _openRecipeScreen,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    textStyle: const TextStyle(fontSize: 13),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12),
+                                    side: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
+                                          .withValues(alpha: 0.3),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: const Icon(
+                                      Icons.menu_book_outlined, size: 20),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       if (isLoading) ...[
                         const SizedBox(height: 10),
@@ -2742,29 +2813,11 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                           ),
                         ),
                       ],
-                      if (!isLoading) ...[
-                        const SizedBox(height: 4),
-                        Center(
-                          child: TextButton.icon(
-                            onPressed: _openRecipeScreen,
-                            icon: const Icon(Icons.menu_book_outlined, size: 16),
-                            label: const Text('Recipe'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                              textStyle: const TextStyle(fontSize: 13),
-                              minimumSize: const Size(0, 44),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
 
                 // Food List Header
                 if (foodItems.isNotEmpty)
@@ -2822,24 +2875,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
 
                 // Food List
                 foodItems.isEmpty
-                    ? (_quickLogLoaded && _quickChips.isEmpty
-                        ? ExamplePrompts(onPick: _useExample)
-                        : Center(
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 32.0),
-                              child: Text(
-                                'Type a food name above to look up its carbs.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ))
+                    ? ExamplePrompts(onPick: _useExample)
                     : AnimatedSize(
                         duration: const Duration(milliseconds: 300),
                         alignment: Alignment.topCenter,

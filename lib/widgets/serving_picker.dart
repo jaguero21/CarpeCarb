@@ -107,146 +107,218 @@ class _ServingPickerState extends State<ServingPicker> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final value = widget.value;
+
+    if (value.isUsda) return _buildUsdaLayout(theme, value);
+    if (_showWeightControls) return _buildRecipeWeightLayout(theme, value);
+    return _buildSimpleLayout(theme, value);
+  }
+
+  /// USDA foods: dropdown + stepper (unchanged from before).
+  Widget _buildUsdaLayout(ThemeData theme, ServingInfo value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text('Serving', style: theme.textTheme.titleSmall),
         const SizedBox(height: 8),
-        if (value.isUsda)
-          DropdownButton<String>(
-            isExpanded: true,
-            value: value.portionId,
-            items: [
-              for (final p in value.portions)
-                DropdownMenuItem(
-                  value: p.id,
-                  child: Text(portionOptionLabel(p.label, p.grams)),
-                ),
-            ],
-            onChanged: (id) {
-              if (id != null && id != value.portionId) {
-                widget.onChanged(value.copyWith(portionId: id));
-              }
-            },
-          ),
+        DropdownButton<String>(
+          isExpanded: true,
+          value: value.portionId,
+          items: [
+            for (final p in value.portions)
+              DropdownMenuItem(
+                value: p.id,
+                child: Text(portionOptionLabel(p.label, p.grams)),
+              ),
+          ],
+          onChanged: (id) {
+            if (id != null && id != value.portionId) {
+              widget.onChanged(value.copyWith(portionId: id));
+            }
+          },
+        ),
+        _buildStepperRow(theme, value),
+      ],
+    );
+  }
+
+  /// Web / recipe without gramsPerServing: stepper + label.
+  Widget _buildSimpleLayout(ThemeData theme, ServingInfo value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Serving', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
         Row(
           children: [
-            Semantics(
-              button: true,
-              label: 'Fewer servings',
-              enabled: value.canDecrease,
-              onTap: value.canDecrease
-                  ? () {
-                      _editing = false;
-                      widget.onChanged(value.decreased());
-                    }
-                  : null,
-              excludeSemantics: true,
-              child: IconButton(
-                tooltip: 'Fewer servings',
-                icon: const Icon(Icons.remove_circle_outline),
-                onPressed: value.canDecrease
-                    ? () {
-                        _editing = false;
-                        widget.onChanged(value.decreased());
-                      }
-                    : null,
+            ..._stepperChildren(value),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'servings of what was looked up',
+                style: theme.textTheme.bodySmall,
               ),
             ),
-            Semantics(
-              value: servingsValue(value.count),
-              excludeSemantics: true,
-              child: Text(formatCount(value.count), style: theme.textTheme.titleMedium),
-            ),
-            Semantics(
-              button: true,
-              label: 'More servings',
-              enabled: value.canIncrease,
-              onTap: value.canIncrease
-                  ? () {
-                      _editing = false;
-                      widget.onChanged(value.increased());
-                    }
-                  : null,
-              excludeSemantics: true,
-              child: IconButton(
-                tooltip: 'More servings',
-                icon: const Icon(Icons.add_circle_outline),
-                onPressed: value.canIncrease
-                    ? () {
-                        _editing = false;
-                        widget.onChanged(value.increased());
-                      }
-                    : null,
-              ),
-            ),
-            if (!value.isUsda) ...[
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  value.isRecipe && value.gramsPerServing != null
-                      ? 'servings (~${value.gramsPerServing!.round()} g each)'
-                      : 'servings of what was looked up',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ],
           ],
         ),
-        if (_showWeightControls) ...[
-          const SizedBox(height: 12),
-          _buildCupPresets(theme),
-          const SizedBox(height: 8),
-          _buildGramsField(theme),
-        ],
       ],
     );
   }
 
-  Widget _buildCupPresets(ThemeData theme) {
+  /// Recipe with gramsPerServing: grouped card with stepper, grams field,
+  /// and cup presets.
+  Widget _buildRecipeWeightLayout(ThemeData theme, ServingInfo value) {
     final activeCup = _activeCupGrams;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final preset in _cupPresets)
-          ActionChip(
-            label: Text(preset.label),
-            backgroundColor:
-                activeCup == preset.grams ? theme.colorScheme.primaryContainer : null,
-            side: activeCup == preset.grams
-                ? BorderSide(color: theme.colorScheme.primary)
-                : null,
-            onPressed: () => _onCupTapped(preset.grams),
+        Text('Serving', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
           ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Stepper + grams field on one row
+              Row(
+                children: [
+                  ..._stepperChildren(value),
+                  const Spacer(),
+                  SizedBox(
+                    width: 88,
+                    height: 36,
+                    child: TextField(
+                      controller: _gramsController,
+                      focusNode: _gramsFocus,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                      ],
+                      textAlign: TextAlign.right,
+                      style: theme.textTheme.bodyMedium,
+                      decoration: InputDecoration(
+                        suffixText: 'g',
+                        suffixStyle: theme.textTheme.bodySmall,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      textInputAction: TextInputAction.done,
+                      onChanged: _onGramsChanged,
+                      onSubmitted: (_) {
+                        _editing = false;
+                        _syncGramsText();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              // Subtitle
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text(
+                  '~${_gramsPerServing!.round()} g each',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Cup presets
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final preset in _cupPresets)
+                    ActionChip(
+                      label: Text(preset.label),
+                      labelStyle: theme.textTheme.labelMedium,
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: activeCup == preset.grams
+                          ? theme.colorScheme.primaryContainer
+                          : null,
+                      side: activeCup == preset.grams
+                          ? BorderSide(color: theme.colorScheme.primary)
+                          : null,
+                      onPressed: () => _onCupTapped(preset.grams),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildGramsField(ThemeData theme) {
-    return SizedBox(
-      width: 120,
-      child: TextField(
-        controller: _gramsController,
-        focusNode: _gramsFocus,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-        ],
-        decoration: const InputDecoration(
-          suffixText: 'g',
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          border: OutlineInputBorder(),
+  /// The [-] count [+] stepper widgets, shared across layouts.
+  List<Widget> _stepperChildren(ServingInfo value) => [
+        Semantics(
+          button: true,
+          label: 'Fewer servings',
+          enabled: value.canDecrease,
+          onTap: value.canDecrease
+              ? () {
+                  _editing = false;
+                  widget.onChanged(value.decreased());
+                }
+              : null,
+          excludeSemantics: true,
+          child: IconButton(
+            tooltip: 'Fewer servings',
+            icon: const Icon(Icons.remove_circle_outline),
+            visualDensity: VisualDensity.compact,
+            onPressed: value.canDecrease
+                ? () {
+                    _editing = false;
+                    widget.onChanged(value.decreased());
+                  }
+                : null,
+          ),
         ),
-        textInputAction: TextInputAction.done,
-        onChanged: _onGramsChanged,
-        onSubmitted: (_) {
-          _editing = false;
-          _syncGramsText();
-        },
-      ),
-    );
+        Semantics(
+          value: servingsValue(value.count),
+          excludeSemantics: true,
+          child: Text(
+            formatCount(value.count),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        Semantics(
+          button: true,
+          label: 'More servings',
+          enabled: value.canIncrease,
+          onTap: value.canIncrease
+              ? () {
+                  _editing = false;
+                  widget.onChanged(value.increased());
+                }
+              : null,
+          excludeSemantics: true,
+          child: IconButton(
+            tooltip: 'More servings',
+            icon: const Icon(Icons.add_circle_outline),
+            visualDensity: VisualDensity.compact,
+            onPressed: value.canIncrease
+                ? () {
+                    _editing = false;
+                    widget.onChanged(value.increased());
+                  }
+                : null,
+          ),
+        ),
+      ];
+
+  /// The stepper inside a Row (for layouts that add trailing content).
+  Widget _buildStepperRow(ThemeData theme, ServingInfo value) {
+    return Row(children: _stepperChildren(value));
   }
 }

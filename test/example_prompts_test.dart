@@ -12,8 +12,9 @@ void main() {
     for (final e in examplePrompts) {
       expect(find.text(e), findsOneWidget);
     }
-    expect(find.text('Include how much you had — it makes the carbs more accurate.'),
-        findsOneWidget);
+    // A random tip is shown below the examples.
+    expect(find.byWidgetPredicate((w) =>
+        w is Text && tips.contains((w).data)), findsOneWidget);
     await tester.tap(find.text('2 slices pepperoni pizza'));
     expect(picked, ['2 slices pepperoni pizza']);
     expect(tester.getSize(find.ancestor(
