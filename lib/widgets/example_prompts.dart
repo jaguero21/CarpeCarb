@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../utils/a11y_labels.dart';
@@ -11,14 +13,44 @@ const List<String> examplePrompts = [
   'Grande oat milk latte',
 ];
 
+/// Rotating tips shown below the example prompts. A random one is picked each
+/// time the widget is built (i.e. each app open / hot restart).
+const List<String> tips = [
+  // Accuracy
+  "Tip: 'homemade' vs 'restaurant' can change the count",
+  "Tip: 'grilled chicken thigh' beats just 'chicken'",
+  "Tip: brand names help — 'Chobani yogurt' vs 'yogurt'",
+  "Tip: cooking method matters — fried, baked, and boiled aren't equal",
+  // Awareness
+  "Sauces and dressings add up — don't forget them",
+  "Drinks have carbs too — check your coffee order",
+  "Condiments count — ketchup, BBQ sauce, honey",
+  "Don't forget the bun, tortilla, or wrap",
+  // Usage
+  "Search meals or individual ingredients — both work",
+  "Not sure of the amount? A rough guess still helps",
+  "Tip: check the sides too — fries, rice, bread",
+  // Surprising carb facts
+  "Did you know? A banana has ~27g of carbs",
+  "Surprise: sushi rice packs more carbs than you'd think",
+  "Plot twist: 'sugar-free' doesn't always mean low-carb",
+];
+
 /// The empty Today list for someone with nothing logged or saved yet. Teaches
 /// that the amount is what makes a lookup accurate. A tap only fills the food
 /// field, so nothing is looked up (or counted against the free quota) until
 /// the user taps Add.
-class ExamplePrompts extends StatelessWidget {
+class ExamplePrompts extends StatefulWidget {
   const ExamplePrompts({super.key, required this.onPick});
 
   final ValueChanged<String> onPick;
+
+  @override
+  State<ExamplePrompts> createState() => _ExamplePromptsState();
+}
+
+class _ExamplePromptsState extends State<ExamplePrompts> {
+  late final String _tip = tips[Random().nextInt(tips.length)];
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +81,7 @@ class ExamplePrompts extends StatelessWidget {
                 Semantics(
                   button: true,
                   label: exampleChipLabel(example),
-                  onTap: () => onPick(example),
+                  onTap: () => widget.onPick(example),
                   excludeSemantics: true,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),
@@ -58,7 +90,7 @@ class ExamplePrompts extends StatelessWidget {
                       shape: const StadiumBorder(),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: () => onPick(example),
+                        onTap: () => widget.onPick(example),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
@@ -76,7 +108,7 @@ class ExamplePrompts extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Include how much you had — it makes the carbs more accurate.',
+            _tip,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: lookupStatusColor(dark: dark)),
           ),

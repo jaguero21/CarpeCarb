@@ -38,7 +38,7 @@ void main() {
   final foodField = find.byWidgetPredicate(
     (widget) =>
         widget is TextField &&
-        widget.decoration?.hintText == 'What did you eat?',
+        widget.decoration?.hintText == "What's on your plate?",
   );
 
   CarbTrackerHomeState homeState(WidgetTester tester) =>

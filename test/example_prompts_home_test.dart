@@ -45,18 +45,16 @@ void main() {
     expect(find.text('Type a food name above to look up its carbs.'), findsNothing);
   });
 
-  testWidgets('someone with saved foods sees the usual empty line instead',
+  testWidgets('someone with saved foods also sees the examples',
       (tester) async {
     await start(tester, saved: [FoodItem(name: 'Oatmeal', carbs: 27)]);
-    expect(find.text('Try something like:'), findsNothing);
-    expect(find.text('Type a food name above to look up its carbs.'), findsOneWidget);
+    expect(find.text('Try something like:'), findsOneWidget);
   });
 
-  testWidgets('someone with a recent food sees the usual empty line instead',
+  testWidgets('someone with a recent food also sees the examples',
       (tester) async {
     await start(tester, recent: [FoodItem(name: 'Pho', carbs: 41.2)]);
-    expect(find.text('Try something like:'), findsNothing);
-    expect(find.text('Type a food name above to look up its carbs.'), findsOneWidget);
+    expect(find.text('Try something like:'), findsOneWidget);
   });
 
   testWidgets('an example fills the food field and looks nothing up', (tester) async {
@@ -70,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final field = tester.widget<TextField>(find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.hintText == 'What did you eat?'));
+        (w) => w is TextField && w.decoration?.hintText == "What's on your plate?"));
     expect(field.controller!.text, '1 cup cooked white rice');
     expect(field.controller!.selection.baseOffset, '1 cup cooked white rice'.length);
     expect(find.text('Look it up instead'), findsNothing); // back in lookup mode
@@ -82,7 +80,7 @@ void main() {
     final lookup = _CountingLookup();
     state.perplexityService = lookup;
     final foodField = find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.hintText == 'What did you eat?');
+        (w) => w is TextField && w.decoration?.hintText == "What's on your plate?");
 
     await tester.enterText(foodField, 'pad thai');
     await tester.tap(find.text('Add Food'));

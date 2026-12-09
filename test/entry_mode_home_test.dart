@@ -26,7 +26,7 @@ void main() {
   testWidgets('there is no Auto/Manual switch', (tester) async {
     await start(tester);
     expect(find.text('Auto'), findsNothing);
-    expect(hint('What did you eat?'), findsOneWidget);
+    expect(hint("What's on your plate?"), findsOneWidget);
     expect(find.text('Add Food'), findsOneWidget);
   });
 
@@ -43,7 +43,7 @@ void main() {
     await tester.tap(find.text('Look it up instead'));
     await tester.pumpAndSettle();
     expect(hint('Carbs (g)'), findsNothing);
-    expect(hint('What did you eat?'), findsOneWidget);
+    expect(hint("What's on your plate?"), findsOneWidget);
     expect(find.text('Add Food'), findsOneWidget);
 
     // Showing it again starts empty.
@@ -79,7 +79,7 @@ void main() {
 
     expect(state.foodItems.single.name, 'mystery stew');
     expect(find.text('Enter carbs yourself'), findsOneWidget);
-    expect(hint('What did you eat?'), findsOneWidget);
+    expect(hint("What's on your plate?"), findsOneWidget);
     expect(hint('Carbs (g)'), findsNothing);
   });
 
