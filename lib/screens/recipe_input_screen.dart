@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../config/app_colors.dart';
@@ -5,7 +6,10 @@ import '../models/food_item.dart';
 import '../models/serving_info.dart';
 import '../services/premium_service.dart';
 import '../services/recipe_service.dart';
+import '../services/scanner_channel.dart';
+import '../services/share_channel.dart';
 import '../utils/input_validation.dart';
+import '../utils/recipe_formatter.dart';
 import '../utils/user_facing_exception.dart';
 import '../widgets/serving_picker.dart';
 
@@ -21,6 +25,8 @@ class RecipeInputScreen extends StatefulWidget {
     this.initialText,
     this.recipeService,
     this.premiumService,
+    this.scanDocument,
+    this.shareText,
   });
 
   /// Pre-filled text for the recipe field (e.g. from the share extension).
@@ -31,6 +37,12 @@ class RecipeInputScreen extends StatefulWidget {
 
   /// Overridable for testing.
   final PremiumService? premiumService;
+
+  /// Scanner function — overridable for testing.
+  final Future<String?> Function()? scanDocument;
+
+  /// Share function — overridable for testing.
+  final Future<void> Function(String text)? shareText;
 
   @override
   State<RecipeInputScreen> createState() => _RecipeInputScreenState();
@@ -47,6 +59,10 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
   ServingInfo? _serving;
 
   RecipeService get _service => widget.recipeService ?? RecipeService();
+  Future<String?> Function() get _scan =>
+      widget.scanDocument ?? ScannerChannel.scanDocument;
+  Future<void> Function(String) get _share =>
+      widget.shareText ?? ShareChannel.share;
 
   @override
   void initState() {
@@ -68,6 +84,11 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
   bool get _canAnalyze =>
       _phase == _RecipeScreenState.input &&
       _controller.text.trim().isNotEmpty;
+
+  /// Show the scan button if explicitly provided or if running on iOS.
+  bool get _showScanButton =>
+      widget.scanDocument != null ||
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
 
   String _yieldSubtitle(RecipeResult r) {
     final amount = r.totalYield.amount;
@@ -152,6 +173,91 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
     });
   }
 
+  Future<void> _scanRecipe() async {
+    final scanned = await _scan();
+    if (!mounted || scanned == null || scanned.trim().isEmpty) return;
+
+    if (_controller.text.trim().isNotEmpty) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Replace recipe text?'),
+          content: const Text(
+              'The recipe field already has text. Replace it with the scanned text?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true) return;
+    }
+
+    _controller.text = scanned;
+    _controller.selection =
+        TextSelection.collapsed(offset: scanned.length);
+    setState(() => _inputError = null);
+  }
+
+  void _saveRecipe() {
+    final result = _result;
+    if (result == null) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                'Save to...',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.select_all),
+              title: const Text('Recipe & Nutrition'),
+              subtitle: const Text('Full recipe with nutrition breakdown'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _share(RecipeFormatter.formatRecipeAndNutrition(
+                    _controller.text, result));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.article_outlined),
+              title: const Text('Recipe Only'),
+              subtitle: const Text('Just the recipe text'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _share(RecipeFormatter.formatRecipeOnly(
+                    _controller.text, result));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.bar_chart),
+              title: const Text('Nutrition Only'),
+              subtitle: const Text('Just the nutrition breakdown'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _share(RecipeFormatter.formatNutritionOnly(result));
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
@@ -169,11 +275,18 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
           onPressed: () => Navigator.of(context).pop(null),
         ),
         actions: [
-          if (_phase == _RecipeScreenState.result)
+          if (_phase == _RecipeScreenState.result) ...[
+            IconButton(
+              key: const Key('saveButton'),
+              icon: const Icon(Icons.ios_share),
+              tooltip: 'Save recipe',
+              onPressed: _saveRecipe,
+            ),
             TextButton(
               onPressed: _reset,
               child: const Text('New Recipe'),
             ),
+          ],
         ],
       ),
       body: SafeArea(
@@ -204,13 +317,37 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Paste your recipe below and tap Analyze to get a per-serving nutrition estimate.',
-              style: TextStyle(
-                fontSize: 14,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                height: 1.5,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Paste your recipe below and tap Analyze to get a per-serving nutrition estimate.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+                if (_showScanButton) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    key: const Key('scanButton'),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    tooltip: 'Scan recipe',
+                    onPressed: _scanRecipe,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer,
+                      foregroundColor: Theme.of(context)
+                          .colorScheme
+                          .onPrimaryContainer,
+                    ),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 16),
             TextField(

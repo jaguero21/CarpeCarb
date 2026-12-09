@@ -387,6 +387,267 @@ void main() {
       expect(find.text('Kidney beans'), findsOneWidget);
     });
   });
+
+  group('RecipeInputScreen — scan button', () {
+    testWidgets('scan button is visible in input phase', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(scanDocument: () async => null),
+        ),
+      );
+      expect(find.byKey(const Key('scanButton')), findsOneWidget);
+    });
+
+    testWidgets('scan fills the text field', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            scanDocument: () async => '1 cup flour\n2 eggs',
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('scanButton')));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('recipeTextField')),
+      );
+      expect(field.controller!.text, '1 cup flour\n2 eggs');
+    });
+
+    testWidgets('scan returning null does not change the text field',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            initialText: 'existing recipe',
+            scanDocument: () async => null,
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('scanButton')));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('recipeTextField')),
+      );
+      expect(field.controller!.text, 'existing recipe');
+    });
+
+    testWidgets('scan returning empty string does not change the text field',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            initialText: 'existing recipe',
+            scanDocument: () async => '   ',
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('scanButton')));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('recipeTextField')),
+      );
+      expect(field.controller!.text, 'existing recipe');
+    });
+
+    testWidgets('scan when field has text shows confirmation dialog',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            initialText: 'old recipe',
+            scanDocument: () async => 'new scanned recipe',
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('scanButton')));
+      await tester.pumpAndSettle();
+
+      // Dialog should be showing.
+      expect(find.text('Replace recipe text?'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Replace'), findsOneWidget);
+
+      // Tap Replace.
+      await tester.tap(find.text('Replace'));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('recipeTextField')),
+      );
+      expect(field.controller!.text, 'new scanned recipe');
+    });
+
+    testWidgets('scan cancel on confirmation keeps original text',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            initialText: 'old recipe',
+            scanDocument: () async => 'new scanned recipe',
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('scanButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('recipeTextField')),
+      );
+      expect(field.controller!.text, 'old recipe');
+    });
+  });
+
+  group('RecipeInputScreen — save button', () {
+    testWidgets('save button is visible in result phase', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('saveButton')), findsOneWidget);
+    });
+
+    testWidgets('save button is not visible in input phase', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: RecipeInputScreen()),
+      );
+      expect(find.byKey(const Key('saveButton')), findsNothing);
+    });
+
+    testWidgets('tapping save shows bottom sheet with three options',
+        (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('saveButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Recipe & Nutrition'), findsOneWidget);
+      expect(find.text('Recipe Only'), findsOneWidget);
+      expect(find.text('Nutrition Only'), findsOneWidget);
+    });
+
+    testWidgets('tapping Recipe & Nutrition shares formatted text',
+        (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      String? sharedText;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            recipeService: service,
+            shareText: (text) async => sharedText = text,
+          ),
+        ),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('saveButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Recipe & Nutrition'));
+      await tester.pumpAndSettle();
+
+      expect(sharedText, isNotNull);
+      expect(sharedText, contains('Turkey Chili'));
+      expect(sharedText, contains('some recipe'));
+      expect(sharedText, contains('Carbs: 32.5g'));
+      expect(sharedText, contains('Analyzed by CarpeCarb'));
+    });
+
+    testWidgets('tapping Recipe Only shares just the recipe', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      String? sharedText;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            recipeService: service,
+            shareText: (text) async => sharedText = text,
+          ),
+        ),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('saveButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Recipe Only'));
+      await tester.pumpAndSettle();
+
+      expect(sharedText, isNotNull);
+      expect(sharedText, contains('Turkey Chili'));
+      expect(sharedText, contains('some recipe'));
+      expect(sharedText, isNot(contains('Carbs:')));
+    });
+
+    testWidgets('tapping Nutrition Only shares just nutrition', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      String? sharedText;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            recipeService: service,
+            shareText: (text) async => sharedText = text,
+          ),
+        ),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('saveButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Nutrition Only'));
+      await tester.pumpAndSettle();
+
+      expect(sharedText, isNotNull);
+      expect(sharedText, contains('Turkey Chili'));
+      expect(sharedText, contains('Carbs: 32.5g'));
+      expect(sharedText, isNot(contains('some recipe')));
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
