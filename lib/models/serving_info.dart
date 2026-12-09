@@ -115,6 +115,7 @@ class ServingInfo {
     this.per100g,
     this.base,
     this.portionId,
+    this.gramsPerServing,
   });
 
   factory ServingInfo.usda({
@@ -135,6 +136,13 @@ class ServingInfo {
   factory ServingInfo.web({required Nutrients base, double count = 1}) =>
       ServingInfo._(source: 'web', base: base, count: count);
 
+  factory ServingInfo.recipe({
+    required Nutrients base,
+    double? gramsPerServing,
+    double count = 1,
+  }) =>
+      ServingInfo._(source: 'recipe', base: base, gramsPerServing: gramsPerServing, count: count);
+
   final String source;
   final int? fdcId;
   final List<ServingPortion> portions;
@@ -142,8 +150,10 @@ class ServingInfo {
   final Nutrients? base;
   final String? portionId;
   final double count;
+  final double? gramsPerServing;
 
   bool get isUsda => source == 'usda';
+  bool get isRecipe => source == 'recipe';
 
   ServingPortion? get portion {
     for (final p in portions) {
@@ -180,6 +190,7 @@ class ServingInfo {
         base: base,
         portionId: portionId ?? this.portionId,
         count: count ?? this.count,
+        gramsPerServing: gramsPerServing,
       );
 
   ServingInfo decreased() => canDecrease ? copyWith(count: count - step) : this;
@@ -192,6 +203,15 @@ class ServingInfo {
       if (count == 1) return '${p.label} (${p.grams.round()} g)';
       return '${formatCount(count)} × ${p.label} (${(p.grams * count).round()} g)';
     }
+    if (isRecipe) {
+      if (gramsPerServing != null) {
+        final grams = (gramsPerServing! * count).round();
+        if (count == 1) return '1 serving (~$grams g)';
+        return '${formatCount(count)} × 1 serving (~$grams g)';
+      }
+      if (count == 1) return '1 serving';
+      return '${formatCount(count)} × 1 serving';
+    }
     return count == 1 ? null : '×${formatCount(count)}';
   }
 
@@ -203,6 +223,7 @@ class ServingInfo {
         if (per100g != null) 'per100g': per100g!.toJson(),
         if (base != null) 'base': base!.toJson(),
         if (portionId != null) 'portionId': portionId,
+        if (gramsPerServing != null) 'gramsPerServing': gramsPerServing,
       };
 
   static bool _countOk(double? c) => c != null && c >= _minStored && c <= maxCount;
@@ -245,6 +266,12 @@ class ServingInfo {
         final base = Nutrients.fromJson(json['base']);
         if (base == null || !_countOk(count)) return null;
         return ServingInfo.web(base: base, count: count!);
+      case 'recipe':
+        final base = Nutrients.fromJson(json['base']);
+        // gramsPerServing is optional for recipes — server may not know the weight
+        final gramsPerServing = _num(json['gramsPerServing']);
+        if (base == null || !_countOk(count)) return null;
+        return ServingInfo.recipe(base: base, gramsPerServing: gramsPerServing, count: count!);
       default:
         return null;
     }
@@ -276,11 +303,12 @@ class ServingInfo {
       other.per100g == per100g &&
       other.base == base &&
       other.portionId == portionId &&
-      other.count == count;
+      other.count == count &&
+      other.gramsPerServing == gramsPerServing;
 
   @override
   int get hashCode =>
-      Object.hash(source, fdcId, Object.hashAll(portions), per100g, base, portionId, count);
+      Object.hash(source, fdcId, Object.hashAll(portions), per100g, base, portionId, count, gramsPerServing);
 
   static bool _listEquals(List<ServingPortion> a, List<ServingPortion> b) {
     if (a.length != b.length) return false;

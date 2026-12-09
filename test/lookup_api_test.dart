@@ -170,6 +170,23 @@ void main() {
       expect(data['input'], 'an apple');
       expect(data['tzOffsetMinutes'], -300);
     });
+
+    test('includes weight when provided', () {
+      final data = lookupRequestData(
+        '150g chicken',
+        tzOffsetMinutes: 0,
+        weight: '150 g',
+      );
+
+      expect(data['weight'], '150 g');
+      expect(data['input'], '150g chicken');
+    });
+
+    test('omits weight key when not provided', () {
+      final data = lookupRequestData('chicken', tzOffsetMinutes: 0);
+
+      expect(data.containsKey('weight'), isFalse);
+    });
   });
 
   group('serving data from the server', () {

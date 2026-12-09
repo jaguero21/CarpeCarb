@@ -7,6 +7,7 @@ Color _base(FoodSource source, bool dark) => switch (source) {
       FoodSource.usda => AppColors.sage,
       FoodSource.web => AppColors.honey,
       FoodSource.manual => dark ? AppColors.darkMuted : AppColors.muted,
+      FoodSource.recipe => AppColors.terracotta,
     };
 
 /// The pill's colours. The text is the base colour darkened (light mode) or

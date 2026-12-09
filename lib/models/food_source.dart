@@ -5,12 +5,14 @@ import 'food_item.dart';
 enum FoodSource {
   usda,
   web,
-  manual;
+  manual,
+  recipe;
 
   String get label => switch (this) {
         FoodSource.usda => 'USDA',
         FoodSource.web => 'Web',
         FoodSource.manual => 'Manual',
+        FoodSource.recipe => 'Recipe',
       };
 
   /// As VoiceOver reads it in the row's label.
@@ -18,6 +20,7 @@ enum FoodSource {
         FoodSource.usda => 'from USDA',
         FoodSource.web => 'from the web',
         FoodSource.manual => 'entered manually',
+        FoodSource.recipe => 'from a recipe',
       };
 }
 
@@ -38,6 +41,8 @@ FoodSource? foodSourceOf(FoodItem item) {
       return FoodSource.usda;
     case 'web':
       return FoodSource.web;
+    case 'recipe':
+      return FoodSource.recipe;
   }
   final details = item.details ?? '';
   if (_usdaDetails.hasMatch(details)) return FoodSource.usda;

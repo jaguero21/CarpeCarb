@@ -150,9 +150,19 @@ UserFacingException parseCallableError(int statusCode, String body) {
 /// tells the server this build can receive a food with no carb value, and
 /// without it the server drops those foods and the user is never asked for the
 /// number.
-Map<String, dynamic> lookupRequestData(String input, {required int tzOffsetMinutes}) => {
-      'input': input,
-      // Lets the server count the free quota per local calendar day.
-      'tzOffsetMinutes': tzOffsetMinutes,
-      'acceptsUnknownCarbs': true,
-    };
+///
+/// [weight] is an optional pre-parsed weight string (e.g. "150 g") that tells
+/// the server to return nutrition values scaled to exactly that weight.
+Map<String, dynamic> lookupRequestData(
+  String input, {
+  required int tzOffsetMinutes,
+  String? weight,
+}) {
+  return {
+    'input': input,
+    // Lets the server count the free quota per local calendar day.
+    'tzOffsetMinutes': tzOffsetMinutes,
+    'acceptsUnknownCarbs': true,
+    if (weight != null) 'weight': weight,
+  };
+}

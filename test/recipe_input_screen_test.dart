@@ -1,0 +1,403 @@
+import 'dart:async';
+
+import 'package:carb_tracker/models/food_item.dart';
+import 'package:carb_tracker/models/serving_info.dart';
+import 'package:carb_tracker/screens/recipe_input_screen.dart';
+import 'package:carb_tracker/services/recipe_service.dart';
+import 'package:carb_tracker/utils/user_facing_exception.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+// ---------------------------------------------------------------------------
+// Minimal fake RecipeService
+// ---------------------------------------------------------------------------
+
+class _FakeRecipeService implements RecipeService {
+  _FakeRecipeService({required this.result});
+
+  final RecipeResult result;
+
+  @override
+  Future<RecipeResult> analyzeRecipe(String recipeText) async => result;
+}
+
+class _ErrorRecipeService implements RecipeService {
+  _ErrorRecipeService({required this.error});
+
+  final Exception error;
+
+  @override
+  Future<RecipeResult> analyzeRecipe(String recipeText) async => throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+RecipeResult _makeResult({
+  String name = 'Turkey Chili',
+  double amount = 6,
+  String unit = 'servings',
+  double? gramsPerServing = 350.0,
+  double carbs = 32.5,
+  double? protein = 28.0,
+  double? fat = 12.3,
+  double? fiber = 8.1,
+  double? calories = 350.0,
+  List<RecipeIngredient>? ingredients,
+}) =>
+    RecipeResult(
+      name: name,
+      totalYield: RecipeYield(
+        amount: amount,
+        unit: unit,
+        gramsPerServing: gramsPerServing,
+      ),
+      perServing: Nutrients(
+        carbs: carbs,
+        protein: protein,
+        fat: fat,
+        fiber: fiber,
+        calories: calories,
+      ),
+      ingredients: ingredients ??
+          [
+            const RecipeIngredient(name: 'Ground turkey', carbs: 0),
+            const RecipeIngredient(name: 'Kidney beans', carbs: 20),
+          ],
+      citations: const [],
+      quota: null,
+    );
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+void main() {
+  group('RecipeInputScreen — input state', () {
+    testWidgets('renders text field and Analyze button', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: RecipeInputScreen()),
+      );
+      expect(find.byKey(const Key('recipeTextField')), findsOneWidget);
+      expect(find.byKey(const Key('analyzeButton')), findsOneWidget);
+    });
+
+    testWidgets('Analyze button is disabled when text is empty', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: RecipeInputScreen()),
+      );
+      final button = tester.widget<ElevatedButton>(
+        find.byKey(const Key('analyzeButton')),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('Analyze button is enabled when text is non-empty', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: RecipeInputScreen()),
+      );
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'chicken breast recipe');
+      await tester.pumpAndSettle();
+      final button = tester.widget<ElevatedButton>(
+        find.byKey(const Key('analyzeButton')),
+      );
+      expect(button.onPressed, isNotNull);
+    });
+
+    testWidgets('pre-fills text from initialText parameter', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: RecipeInputScreen(initialText: 'Pasta Carbonara recipe'),
+        ),
+      );
+      expect(find.text('Pasta Carbonara recipe'), findsOneWidget);
+    });
+
+    testWidgets('shows hint text', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: RecipeInputScreen()),
+      );
+      expect(find.text('Paste your recipe here...'), findsOneWidget);
+    });
+  });
+
+  group('RecipeInputScreen — loading state', () {
+    testWidgets('shows loading indicator while analyzing', (tester) async {
+      // Completer so we can hold the future open.
+      final completer = Completer<RecipeResult>();
+
+      final service = _CompletableService(completer: completer);
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'chicken breast recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      // One pump to process the setState(loading) but not await the future.
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Analyzing recipe...'), findsOneWidget);
+
+      // Complete so the widget cleans up properly.
+      completer.complete(_makeResult());
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('RecipeInputScreen — result state', () {
+    testWidgets('shows recipe name, yield, and Log button', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'chicken breast recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Turkey Chili'), findsOneWidget);
+      expect(find.text('Makes 6 servings'), findsOneWidget);
+      expect(find.byKey(const Key('logButton')), findsOneWidget);
+    });
+
+    testWidgets('shows per-serving carbs', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult(carbs: 32.5));
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('32.5'), findsOneWidget);
+      expect(find.text('g carbs'), findsOneWidget);
+    });
+
+    testWidgets('shows ServingPicker', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Serving'), findsOneWidget);
+    });
+
+    testWidgets('tapping Log pops with a FoodItem', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      FoodItem? poppedItem;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                final result = await Navigator.of(context).push<FoodItem?>(
+                  MaterialPageRoute(
+                    builder: (_) => RecipeInputScreen(recipeService: service),
+                  ),
+                );
+                poppedItem = result;
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('logButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('logButton')));
+      await tester.pumpAndSettle();
+
+      expect(poppedItem, isNotNull);
+      expect(poppedItem!.name, 'Turkey Chili');
+      expect(poppedItem!.carbs, 32.5);
+      expect(poppedItem!.serving?.isRecipe, isTrue);
+    });
+
+    testWidgets('Log with 2 servings doubles carbs', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult(carbs: 30.0));
+      FoodItem? poppedItem;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                final result = await Navigator.of(context).push<FoodItem?>(
+                  MaterialPageRoute(
+                    builder: (_) => RecipeInputScreen(recipeService: service),
+                  ),
+                );
+                poppedItem = result;
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      // Tap "More servings" once to get 1.5 servings.
+      await tester.tap(find.bySemanticsLabel('More servings'));
+      await tester.pump();
+      // Tap again to get 2 servings.
+      await tester.tap(find.bySemanticsLabel('More servings'));
+      await tester.pump();
+
+      await tester.ensureVisible(find.byKey(const Key('logButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('logButton')));
+      await tester.pumpAndSettle();
+
+      expect(poppedItem, isNotNull);
+      expect(poppedItem!.carbs, closeTo(60.0, 0.1));
+    });
+
+    testWidgets('Close button pops with null', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      FoodItem? poppedItem;
+      var popped = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                final result = await Navigator.of(context).push<FoodItem?>(
+                  MaterialPageRoute(
+                    builder: (_) => RecipeInputScreen(recipeService: service),
+                  ),
+                );
+                popped = true;
+                poppedItem = result;
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(popped, isTrue);
+      expect(poppedItem, isNull);
+    });
+  });
+
+  group('RecipeInputScreen — error handling', () {
+    testWidgets('UserFacingException shows snackbar and returns to input',
+        (tester) async {
+      final service = _ErrorRecipeService(
+        error: const UserFacingException('Quota exceeded'),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Quota exceeded'), findsOneWidget);
+      // Back to input state.
+      expect(find.byKey(const Key('recipeTextField')), findsOneWidget);
+      expect(find.byKey(const Key('analyzeButton')), findsOneWidget);
+    });
+
+    testWidgets('generic exception shows fallback snackbar', (tester) async {
+      final service = _ErrorRecipeService(
+        error: Exception('internal error'),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+      expect(find.byKey(const Key('recipeTextField')), findsOneWidget);
+    });
+  });
+
+  group('RecipeInputScreen — ingredients', () {
+    testWidgets('ingredient list is collapsible', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
+      await tester.pumpWidget(
+        MaterialApp(home: RecipeInputScreen(recipeService: service)),
+      );
+
+      await tester.enterText(
+          find.byKey(const Key('recipeTextField')), 'some recipe');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+
+      // Ingredients are collapsed by default.
+      expect(find.text('Ground turkey'), findsNothing);
+
+      // Expand it.
+      await tester.tap(find.text('Ingredients (2)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ground turkey'), findsOneWidget);
+      expect(find.text('Kidney beans'), findsOneWidget);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Utility: service that holds until a completer resolves
+// ---------------------------------------------------------------------------
+
+class _CompletableService implements RecipeService {
+  _CompletableService({required this.completer});
+
+  final Completer<RecipeResult> completer;
+
+  @override
+  Future<RecipeResult> analyzeRecipe(String recipeText) => completer.future;
+}

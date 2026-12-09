@@ -33,6 +33,7 @@ import 'models/meal_sections.dart';
 import 'models/quick_log.dart';
 import 'models/server_quota.dart';
 import 'models/serving_info.dart';
+import 'screens/recipe_input_screen.dart';
 import 'screens/settings_page.dart';
 import 'config/app_colors.dart';
 import 'config/app_theme.dart';
@@ -278,6 +279,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     _watchForLatePurchases();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeShowDisclaimer();
+      // Check for shared recipe text on cold start (e.g. opened via share
+      // extension URL scheme).  The resume lifecycle handler covers the
+      // warm-start case; this covers the cold-start case.
+      _checkSharedRecipeText();
     });
   }
 
@@ -535,6 +540,52 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       await _loadSavedData();
     } else {
       await _importSiriLoggedItems();
+    }
+    await _checkSharedRecipeText();
+  }
+
+  /// Checks the App Group UserDefaults for text written by the share
+  /// extension.  If present, clears the slot and pushes [RecipeInputScreen]
+  /// pre-filled with the text so the user can analyse the shared recipe.
+  Future<void> _checkSharedRecipeText() async {
+    if (!mounted) return;
+    final text =
+        await HomeWidget.getWidgetData<String>(StorageKeys.sharedRecipeText);
+    if (text == null || text.isEmpty) return;
+    // Clear immediately so a second resume doesn't re-open the same recipe.
+    // Use empty string instead of null — NSUserDefaults rejects nil values.
+    await HomeWidget.saveWidgetData<String>(
+        StorageKeys.sharedRecipeText, '');
+    if (!mounted) return;
+    // Dismiss the keyboard before navigating so the TextInput system doesn't
+    // collide with RecipeInputScreen's text field.
+    FocusManager.instance.primaryFocus?.unfocus();
+    final item = await Navigator.of(context).push<FoodItem?>(
+      MaterialPageRoute(
+        builder: (_) => RecipeInputScreen(
+          initialText: text,
+          premiumService: _premiumService,
+        ),
+      ),
+    );
+    if (!mounted || item == null) return;
+    _addRecipeResult(item);
+  }
+
+  /// Inserts a food item returned by [RecipeInputScreen] into the food list,
+  /// saves data, updates the widget, and writes to HealthKit if enabled.
+  /// Called from both [_checkSharedRecipeText] and [_openRecipeScreen].
+  void _addRecipeResult(FoodItem item) {
+    setState(() {
+      foodItems.insert(0, item);
+      _markArriving([item]);
+      showingDailyTotal = false;
+    });
+    HapticFeedback.lightImpact();
+    unawaited(_saveData());
+    unawaited(_updateWidget());
+    if (_premiumService.isHealthSyncEnabled) {
+      _writeToHealthKit(item);
     }
   }
 
@@ -2009,6 +2060,20 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     return item;
   }
 
+  /// Pushes [RecipeInputScreen] and adds the returned [FoodItem] (if any) to
+  /// the food list using the same path as a regular lookup.
+  Future<void> _openRecipeScreen() async {
+    final item = await Navigator.of(context).push<FoodItem?>(
+      MaterialPageRoute(
+        builder: (_) => RecipeInputScreen(
+          premiumService: _premiumService,
+        ),
+      ),
+    );
+    if (!mounted || item == null) return;
+    _addRecipeResult(item);
+  }
+
   /// Chips tapped within the last second, by food name. A double tap is one
   /// serving, not two.
   final Map<String, Timer> _quickLogCooldowns = {};
@@ -2673,6 +2738,24 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                             style: TextStyle(
                               fontSize: 13,
                               color: lookupStatusColor(dark: isDark),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!isLoading) ...[
+                        const SizedBox(height: 4),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: _openRecipeScreen,
+                            icon: const Icon(Icons.menu_book_outlined, size: 16),
+                            label: const Text('Recipe'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              textStyle: const TextStyle(fontSize: 13),
+                              minimumSize: const Size(0, 44),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                           ),
                         ),

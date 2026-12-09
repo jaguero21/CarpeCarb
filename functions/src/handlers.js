@@ -1,5 +1,6 @@
 const { HttpsError } = require("firebase-functions/v2/https");
 const { sanitizeFoodInput, isNotBilled, splitUnknownCarbs, listNames } = require("./perplexity");
+const { sanitizeRecipeInput } = require("./foodInput");
 const { parseTzOffset } = require("./quota");
 const { PREMIUM_PRODUCT_IDS, isActiveTransaction, isPermanentVerificationFailure } = require("./appStore");
 
@@ -22,6 +23,7 @@ function describe(err) {
  *   reserveLookup: (uid: string, tzOffsetMin: number) => Promise<{dayKey: string, used: number, limit: number}>,
  *   releaseLookup: (uid: string, dayKey: string) => Promise<void>,
  *   lookupFoods: (sanitized: string) => Promise<{items: object[], citations: string[]}>,
+ *   analyzeRecipe: (sanitized: string) => Promise<{name: string, totalYield: object, perServing: object, ingredients: object[], citations: string[]}>,
  *   verifyTransaction: (jws: string) => Promise<object>,
  *   recordTransaction: (uid: string, payload: object) => Promise<boolean>,
  *   now: () => number,
@@ -42,6 +44,16 @@ function createHandlers(deps) {
     const tzOffsetMin = parseTzOffset(data.tzOffsetMinutes);
     // Sent by builds that know a food can come back with no carb value.
     const acceptsUnknownCarbs = data.acceptsUnknownCarbs === true;
+    // Optional weight string sent by the client when the user typed a weight
+    // prefix (e.g. "150g chicken breast"). Validated here before forwarding.
+    let weight = undefined;
+    if (data.weight !== undefined && data.weight !== null) {
+      if (typeof data.weight !== "string" || data.weight.length > 20 ||
+          !/^\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?|lbs?|pounds?|kg)$/.test(data.weight)) {
+        throw new HttpsError("invalid-argument", "weight must be a short weight string like '150 g'.");
+      }
+      weight = data.weight;
+    }
 
     // Fail closed: if premium status or the quota can't be checked, don't
     // spend a Perplexity call.
@@ -58,7 +70,7 @@ function createHandlers(deps) {
 
     let result;
     try {
-      result = await deps.lookupFoods(sanitized);
+      result = await deps.lookupFoods(sanitized, weight);
     } catch (err) {
       // Refund the lookup only if Perplexity didn't bill it; a billed call
       // that failed afterwards (e.g. unparseable output) still counts.
@@ -88,6 +100,55 @@ function createHandlers(deps) {
     return {
       items,
       citations: result.citations,
+      quota: premium
+        ? { premium: true, used: null, limit: null, dayKey: null }
+        : { premium: false, used: reservation.used, limit: reservation.limit, dayKey: reservation.dayKey },
+    };
+  }
+
+  async function analyzeRecipe(request) {
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "Authentication required.");
+    }
+    const uid = request.auth.uid;
+
+    // 20 recipe analyses per minute per user
+    await deps.checkRateLimit(uid, "analyzeRecipe", 20, 60);
+
+    const data = request.data || {};
+    const sanitized = sanitizeRecipeInput(data.recipe);
+    const tzOffsetMin = parseTzOffset(data.tzOffsetMinutes);
+
+    // Fail closed: if premium status or the quota can't be checked, don't
+    // spend a Perplexity call.
+    let premium;
+    let reservation = null;
+    try {
+      premium = await deps.getPremiumStatus(uid);
+      if (!premium) reservation = await deps.reserveLookup(uid, tzOffsetMin);
+    } catch (err) {
+      if (err instanceof HttpsError) throw err;
+      console.error(`[quota] Check failed for ${uid}: ${err.message}`);
+      throw new HttpsError("internal", "Could not check your lookup quota. Please try again.");
+    }
+
+    let result;
+    try {
+      result = await deps.analyzeRecipe(sanitized);
+    } catch (err) {
+      // Refund the lookup only if Perplexity didn't bill it.
+      if (reservation && isNotBilled(err)) {
+        try {
+          await deps.releaseLookup(uid, reservation.dayKey);
+        } catch (releaseErr) {
+          console.error(`[quota] Release failed for ${uid}: ${releaseErr.message}`);
+        }
+      }
+      throw err;
+    }
+
+    return {
+      ...result,
       quota: premium
         ? { premium: true, used: null, limit: null, dayKey: null }
         : { premium: false, used: reservation.used, limit: reservation.limit, dayKey: reservation.dayKey },
@@ -173,7 +234,7 @@ function createHandlers(deps) {
     };
   }
 
-  return { getMultipleCarbCounts, validateAppStoreReceipt };
+  return { getMultipleCarbCounts, analyzeRecipe, validateAppStoreReceipt };
 }
 
 module.exports = { createHandlers };

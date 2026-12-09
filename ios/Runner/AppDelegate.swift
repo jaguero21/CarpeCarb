@@ -11,6 +11,7 @@ import os.log
 @objc class AppDelegate: FlutterAppDelegate, @preconcurrency FlutterImplicitEngineDelegate {
   private var cloudSyncChannel: CloudSyncChannel?
   private var siriBufferChannel: SiriBufferChannel?
+  private var ocrChannel: OcrChannel?
   private let logger = Logger(subsystem: "com.carpecarb", category: "AppDelegate")
 
   override func application(
@@ -63,6 +64,9 @@ import os.log
 
     siriBufferChannel = SiriBufferChannel(messenger: registrar.messenger())
     logger.info("✓ SiriBufferChannel registered successfully")
+
+    ocrChannel = OcrChannel(messenger: registrar.messenger())
+    logger.info("✓ OcrChannel registered successfully")
   }
   
   /// Logs the lifecycle transitions iOS 26 deprecated as delegate overrides.

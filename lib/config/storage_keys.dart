@@ -18,6 +18,8 @@ class StorageKeys {
   static const String dailyResetHour = 'daily_reset_hour';
 
   // HomeWidget / UserDefaults keys (shared with native iOS)
+  // Written by the share extension; read and cleared by the app on resume.
+  static const String sharedRecipeText = 'sharedRecipeText';
   static const String widgetTotalCarbs = 'totalCarbs';
   static const String widgetLastFoodName = 'lastFoodName';
   static const String widgetLastFoodCarbs = 'lastFoodCarbs';
