@@ -80,23 +80,30 @@ class ScannerChannel: NSObject, VNDocumentCameraViewControllerDelegate {
         _ controller: VNDocumentCameraViewController,
         didFinishWith scan: VNDocumentCameraScan
     ) {
+        // Extract CGImages on this thread before hopping to MainActor,
+        // because VNDocumentCameraScan is not Sendable.
+        let pageCount = scan.pageCount
+        var cgImages: [CGImage] = []
+        for i in 0..<pageCount {
+            if let cg = scan.imageOfPage(at: i).cgImage {
+                cgImages.append(cg)
+            }
+        }
+
         Task { @MainActor in
             controller.dismiss(animated: true)
             guard let result = self.pendingResult else { return }
             self.pendingResult = nil
 
-            let pageCount = scan.pageCount
             self.logger.info("Scan completed with \(pageCount) page(s)")
 
-            if pageCount == 0 {
+            if cgImages.isEmpty {
                 result(nil)
                 return
             }
 
             var allText: [String] = []
-            for i in 0..<pageCount {
-                let image = scan.imageOfPage(at: i)
-                guard let cgImage = image.cgImage else { continue }
+            for (i, cgImage) in cgImages.enumerated() {
                 do {
                     let text = try await self.performOCR(on: cgImage)
                     if !text.isEmpty {
