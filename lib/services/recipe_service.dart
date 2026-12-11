@@ -26,6 +26,13 @@ class RecipeYield {
   final String unit;
   final double? gramsPerServing;
 
+  RecipeYield copyWith({double? amount, String? unit}) =>
+      RecipeYield(
+        amount: amount ?? this.amount,
+        unit: unit ?? this.unit,
+        gramsPerServing: gramsPerServing,
+      );
+
   static RecipeYield fromJson(Object? json) {
     if (json is! Map) {
       throw const UserFacingException('Invalid recipe response. Please try again.');
@@ -170,6 +177,8 @@ class RecipeResult {
 class RecipeService {
   static const String _functionUrl =
       'https://us-central1-carpecarb.cloudfunctions.net/analyzeRecipe';
+  static const String _cleanOcrUrl =
+      'https://us-central1-carpecarb.cloudfunctions.net/cleanOcrText';
 
   /// Validates [recipeText], calls the Cloud Function, and returns a
   /// [RecipeResult].  Throws [UserFacingException] (or a subclass) on any
@@ -240,6 +249,73 @@ class RecipeService {
     } catch (e) {
       if (kDebugMode) debugPrint('RecipeService error: $e');
       throw const UserFacingException('Network error. Please check your connection.');
+    }
+  }
+
+  /// Sends raw OCR text to the server for AI cleanup.
+  /// Returns the cleaned text, or null on any failure
+  /// (the caller falls back to the regex-cleaned text).
+  Future<String?> cleanOcrText(String ocrText) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+
+    String idToken;
+    try {
+      idToken = await user.getIdToken() ?? '';
+    } catch (_) {
+      return null;
+    }
+    if (idToken.isEmpty) return null;
+
+    final body = jsonEncode({
+      'data': {'text': ocrText},
+    });
+
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 15);
+      try {
+        final request = await client.postUrl(
+          Uri.parse(_cleanOcrUrl),
+        );
+        request.headers.set(
+          'Content-Type',
+          'application/json; charset=utf-8',
+        );
+        request.headers.set('Authorization', 'Bearer $idToken');
+        request.add(utf8.encode(body));
+
+        final response = await request
+            .close()
+            .timeout(const Duration(seconds: 20));
+        final responseBody =
+            await response.transform(utf8.decoder).join();
+
+        if (response.statusCode != 200) {
+          if (kDebugMode) {
+            debugPrint(
+              'cleanOcrText error: $responseBody',
+            );
+          }
+          return null;
+        }
+
+        final decoded = jsonDecode(responseBody);
+        final result = decoded is Map
+            ? decoded['result'] ?? decoded['data']
+            : null;
+        if (result is Map && result['text'] is String) {
+          return (result['text'] as String).trim();
+        }
+        return null;
+      } finally {
+        client.close();
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('cleanOcrText error: $e');
+      }
+      return null;
     }
   }
 }

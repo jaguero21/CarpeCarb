@@ -63,20 +63,43 @@ class ShareViewController: UIViewController {
         }
     }
 
+    /// OCR settings match VisionOCR.swift in the Runner target.
     private func recognizeText(in cgImage: CGImage) {
         let request = VNRecognizeTextRequest { [weak self] request, error in
             if error != nil {
                 self?.writeAndComplete("")
                 return
             }
-            let observations = request.results as? [VNRecognizedTextObservation] ?? []
-            let lines = observations.compactMap { $0.topCandidates(1).first?.string }
+            let observations =
+                request.results as? [VNRecognizedTextObservation] ?? []
+            let lines = observations.compactMap {
+                $0.topCandidates(1).first?.string
+            }
             self?.writeAndComplete(lines.joined(separator: "\n"))
         }
         request.recognitionLevel = .accurate
+        request.revision = VNRecognizeTextRequestRevision3
+        request.automaticallyDetectsLanguage = true
         request.usesLanguageCorrection = true
+        request.customWords = [
+            "tbsp", "Tbsp", "tsp", "oz", "lb", "lbs",
+            "pkg", "ml", "dl", "g", "kg",
+            "cup", "cups", "pint", "quart", "gallon",
+            "cal", "kcal",
+            "flour", "sugar", "butter", "salt", "pepper",
+            "vanilla", "cinnamon", "nutmeg", "ginger",
+            "baking", "powder", "soda", "yeast",
+            "shortening", "margarine", "lard",
+            "eggs", "milk", "cream", "yogurt",
+            "oats", "raisins", "chocolate", "cocoa",
+            "cream", "sift", "knead", "fold", "whisk",
+            "preheat", "grease", "dough", "batter",
+        ]
 
-        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        let handler = VNImageRequestHandler(
+            cgImage: cgImage,
+            options: [:]
+        )
         do {
             try handler.perform([request])
         } catch {

@@ -2434,183 +2434,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Total Carbs Card
-                GestureDetector(
-                  onTap: foodItems.isNotEmpty
-                      ? () {
-                          setState(() {
-                            showingDailyTotal = !showingDailyTotal;
-                          });
-                          HapticFeedback.lightImpact();
-                        }
-                      : null,
-                  onLongPress: () {
-                    HapticFeedback.mediumImpact();
-                    _switchToPage(1);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurface : Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black
-                              .withValues(alpha: isDark ? 0.3 : 0.08),
-                          blurRadius: 6,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    // One deliberate stop. Left alone these merge into
-                    // "Apple 25.0g of 100g daily goal, 25" — the raw number,
-                    // the goal line, and a bare percentage the progress bar
-                    // contributes as its value.
-                    child: Semantics(
-                      label: showingDailyTotal || foodItems.isEmpty
-                          ? "Today's total"
-                          : foodItems.first.name,
-                      // The card still draws the goal line and the progress
-                      // bar in the single-food state, and `excludeSemantics`
-                      // hides both — so the day has to be spoken here too or
-                      // it is not spoken at all, which is the state the app
-                      // is in after every add.
-                      value: showingDailyTotal || foodItems.isEmpty
-                          ? carbProgressValue(
-                              total: totalCarbs, goal: dailyCarbGoal)
-                          : '${spokenGrams(foodItems.first.carbs)}. Today, '
-                              '${carbProgressValue(total: totalCarbs, goal: dailyCarbGoal)}',
-                      // The card is a control, not a caption: tapping it
-                      // toggles the two states above. The role and the hint
-                      // are what make that — and the value above — reachable.
-                      // Both are gated on the same condition as the
-                      // GestureDetector's onTap, so an empty day doesn't
-                      // announce a button with nothing to do.
-                      button: foodItems.isNotEmpty,
-                      hint: foodItems.isNotEmpty
-                          ? "Double tap to switch between today's total and "
-                              'the last food logged'
-                          : null,
-                      // The long press has no VoiceOver equivalent, so the
-                      // page it opens is offered as a named action instead.
-                      customSemanticsActions: {
-                        const CustomSemanticsAction(label: 'Open settings'):
-                            () {
-                          HapticFeedback.mediumImpact();
-                          _switchToPage(1);
-                        },
-                      },
-                      excludeSemantics: true,
-                      child: Column(
-                        children: [
-                          // "Today's Total" badge
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.sage.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              showingDailyTotal || foodItems.isEmpty
-                                  ? "Today's Total"
-                                  : foodItems.first.name,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.sage,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          // Large carb number
-                          RichText(
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: showingDailyTotal || foodItems.isEmpty
-                                      ? totalCarbs.toStringAsFixed(1)
-                                      : foodItems.first.carbs
-                                          .toStringAsFixed(1),
-                                  style: TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.w300,
-                                    color:
-                                        Theme.of(context).colorScheme.onSurface,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: 'g',
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w300,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (dailyCarbGoal != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              totalCarbs > dailyCarbGoal!
-                                  ? '${(totalCarbs - dailyCarbGoal!).toStringAsFixed(0)}g over goal'
-                                  : 'of ${dailyCarbGoal!.toStringAsFixed(0)}g daily goal',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: totalCarbs > dailyCarbGoal!
-                                    ? AppColors.terracotta
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            // Linear progress bar
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: (totalCarbs / dailyCarbGoal!)
-                                    .clamp(0.0, 1.0),
-                                minHeight: 8,
-                                backgroundColor: isDark
-                                    ? AppColors.darkBorderMedium
-                                    : AppColors.progressTrack,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  totalCarbs > dailyCarbGoal!
-                                      ? AppColors.terracotta
-                                      : AppColors.sage,
-                                ),
-                              ),
-                            ),
-                          ],
-                          // Macro strip inside the hero card
-                          if (_premiumService.isMacrosEnabled &&
-                              _cachedHasMacros) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(top: 14),
-                              child: Divider(
-                                height: 1,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant
-                                    .withValues(alpha: 0.12),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            _buildMacroStrip(isDark),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Input Card
+                // Input Card (first so it's visible on launch)
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -2874,6 +2698,188 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                         ),
                       ],
                     ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Total Carbs Card
+                GestureDetector(
+                  onTap: foodItems.isNotEmpty
+                      ? () {
+                          setState(() {
+                            showingDailyTotal = !showingDailyTotal;
+                          });
+                          HapticFeedback.lightImpact();
+                        }
+                      : null,
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    _switchToPage(1);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkSurface
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                              alpha: isDark ? 0.3 : 0.08),
+                          blurRadius: 6,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Semantics(
+                      label: showingDailyTotal ||
+                              foodItems.isEmpty
+                          ? "Today's total"
+                          : foodItems.first.name,
+                      value: showingDailyTotal ||
+                              foodItems.isEmpty
+                          ? carbProgressValue(
+                              total: totalCarbs,
+                              goal: dailyCarbGoal,
+                            )
+                          : '${spokenGrams(foodItems.first.carbs)}'
+                              '. Today, '
+                              '${carbProgressValue(total: totalCarbs, goal: dailyCarbGoal)}',
+                      button: foodItems.isNotEmpty,
+                      hint: foodItems.isNotEmpty
+                          ? "Double tap to switch between "
+                              "today's total and "
+                              'the last food logged'
+                          : null,
+                      customSemanticsActions: {
+                        const CustomSemanticsAction(
+                          label: 'Open settings',
+                        ): () {
+                          HapticFeedback.mediumImpact();
+                          _switchToPage(1);
+                        },
+                      },
+                      excludeSemantics: true,
+                      child: Column(
+                        children: [
+                          // "Today's Total" badge
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.sage
+                                  .withValues(alpha: 0.1),
+                              borderRadius:
+                                  BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              showingDailyTotal ||
+                                      foodItems.isEmpty
+                                  ? "Today's Total"
+                                  : foodItems.first.name,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.sage,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // Large carb number
+                          RichText(
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: showingDailyTotal ||
+                                          foodItems.isEmpty
+                                      ? totalCarbs
+                                          .toStringAsFixed(1)
+                                      : foodItems.first.carbs
+                                          .toStringAsFixed(1),
+                                  style: TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.w300,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: 'g',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w300,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (dailyCarbGoal != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              totalCarbs > dailyCarbGoal!
+                                  ? '${(totalCarbs - dailyCarbGoal!).toStringAsFixed(0)}g over goal'
+                                  : 'of ${dailyCarbGoal!.toStringAsFixed(0)}g daily goal',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color:
+                                    totalCarbs > dailyCarbGoal!
+                                        ? AppColors.terracotta
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            // Linear progress bar
+                            ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value:
+                                    (totalCarbs / dailyCarbGoal!)
+                                        .clamp(0.0, 1.0),
+                                minHeight: 8,
+                                backgroundColor: isDark
+                                    ? AppColors.darkBorderMedium
+                                    : AppColors.progressTrack,
+                                valueColor:
+                                    AlwaysStoppedAnimation<
+                                        Color>(
+                                  totalCarbs > dailyCarbGoal!
+                                      ? AppColors.terracotta
+                                      : AppColors.sage,
+                                ),
+                              ),
+                            ),
+                          ],
+                          // Macro strip inside the hero card
+                          if (_premiumService.isMacrosEnabled &&
+                              _cachedHasMacros) ...[
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: 14),
+                              child: Divider(
+                                height: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(alpha: 0.12),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            _buildMacroStrip(isDark),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
 

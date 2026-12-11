@@ -5,6 +5,10 @@ const REFRESH_INTERVAL_MS = 6 * HOUR_MS;
 const RETRY_BACKOFF_MS = 15 * 60 * 1000;
 const FAIL_OPEN_WINDOW_MS = 72 * HOUR_MS;
 const ACTIVE_RECHECK_MS = 24 * HOUR_MS;
+// Sandbox monthly renews every 5 min; Apple's status API can
+// briefly return EXPIRED between renewals. A 6 h suppression
+// window locks the user out for the entire subscription lifecycle.
+const SANDBOX_RECHECK_MS = 2 * 60 * 1000;
 
 /**
  * Decides premium status from a stored entitlement doc.
@@ -32,8 +36,13 @@ function evaluateEntitlement(doc, nowMs) {
 
   // Expired. Only a check made after the stored expiry can confirm the lapse;
   // a check from before it (e.g. at purchase) says nothing about renewal.
+  const recheckInterval =
+    doc.environment === "Sandbox"
+      ? SANDBOX_RECHECK_MS
+      : REFRESH_INTERVAL_MS;
   const confirmedLapsedRecently =
-    lastChecked > doc.expiresDateMs && nowMs - lastChecked < REFRESH_INTERVAL_MS;
+    lastChecked > doc.expiresDateMs &&
+    nowMs - lastChecked < recheckInterval;
   // After a failed attempt, keep the 72 h fail-open for every request in the
   // backoff window, not just the one that attempted.
   return {

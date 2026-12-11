@@ -4,6 +4,7 @@ import 'package:carb_tracker/models/food_item.dart';
 import 'package:carb_tracker/models/serving_info.dart';
 import 'package:carb_tracker/screens/recipe_input_screen.dart';
 import 'package:carb_tracker/services/recipe_service.dart';
+import 'package:carb_tracker/services/scanner_channel.dart';
 import 'package:carb_tracker/utils/user_facing_exception.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,9 @@ class _FakeRecipeService implements RecipeService {
 
   @override
   Future<RecipeResult> analyzeRecipe(String recipeText) async => result;
+
+  @override
+  Future<String?> cleanOcrText(String ocrText) async => null;
 }
 
 class _ErrorRecipeService implements RecipeService {
@@ -28,6 +32,9 @@ class _ErrorRecipeService implements RecipeService {
 
   @override
   Future<RecipeResult> analyzeRecipe(String recipeText) async => throw error;
+
+  @override
+  Future<String?> cleanOcrText(String ocrText) async => null;
 }
 
 // ---------------------------------------------------------------------------
@@ -399,9 +406,11 @@ void main() {
     });
 
     testWidgets('scan fills the text field', (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
       await tester.pumpWidget(
         MaterialApp(
           home: RecipeInputScreen(
+            recipeService: service,
             scanDocument: () async => '1 cup flour\n2 eggs',
           ),
         ),
@@ -458,9 +467,11 @@ void main() {
 
     testWidgets('scan when field has text shows confirmation dialog',
         (tester) async {
+      final service = _FakeRecipeService(result: _makeResult());
       await tester.pumpWidget(
         MaterialApp(
           home: RecipeInputScreen(
+            recipeService: service,
             initialText: 'old recipe',
             scanDocument: () async => 'new scanned recipe',
           ),
@@ -506,6 +517,55 @@ void main() {
         find.byKey(const Key('recipeTextField')),
       );
       expect(field.controller!.text, 'old recipe');
+    });
+  });
+
+  group('RecipeInputScreen — scan errors', () {
+    testWidgets('scan error shows snackbar with error message',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            scanDocument: () async =>
+                throw const ScannerException('Camera failed'),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('scanButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Camera failed'), findsOneWidget);
+      // Still on input phase.
+      expect(find.byKey(const Key('recipeTextField')), findsOneWidget);
+    });
+
+    testWidgets('scan shows loading indicator while future is pending',
+        (tester) async {
+      final completer = Completer<String?>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(
+            scanDocument: () => completer.future,
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('scanButton')));
+      await tester.pump();
+
+      // Scan button should show a loading indicator.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('scanButton')),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      // Complete so the widget cleans up.
+      completer.complete(null);
+      await tester.pumpAndSettle();
     });
   });
 
@@ -648,6 +708,117 @@ void main() {
       expect(sharedText, isNot(contains('some recipe')));
     });
   });
+
+  group('RecipeInputScreen — yield editing', () {
+    Future<void> pumpToResult(WidgetTester tester, {
+      double carbs = 439.0,
+      double amount = 1,
+    }) async {
+      final service = _FakeRecipeService(
+        result: _makeResult(
+          name: 'Chocolate Chip Cookies',
+          carbs: carbs,
+          amount: amount,
+          unit: 'servings',
+          gramsPerServing: null,
+          protein: null,
+          fat: null,
+          fiber: null,
+          calories: null,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecipeInputScreen(recipeService: service),
+        ),
+      );
+      await tester.enterText(
+        find.byKey(const Key('recipeTextField')),
+        'cookie recipe',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('analyzeButton')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'tapping yield subtitle opens edit dialog',
+      (tester) async {
+        await pumpToResult(tester);
+        expect(find.text('Makes 1 servings'), findsOneWidget);
+        expect(find.byIcon(Icons.edit), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.edit));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Adjust yield'), findsOneWidget);
+        expect(find.text('How many servings?'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'entering new yield updates carbs',
+      (tester) async {
+        await pumpToResult(tester);
+        expect(find.text('439.0'), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.edit));
+        await tester.pumpAndSettle();
+
+        // Clear the pre-filled "1" and enter 36.
+        await tester.enterText(
+          find.byKey(const Key('yieldField')),
+          '36',
+        );
+        await tester.tap(find.text('Update'));
+        await tester.pumpAndSettle();
+
+        // 439 / 36 = 12.194... → round1 = 12.2
+        expect(find.text('12.2'), findsOneWidget);
+        expect(find.text('Makes 36 servings'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'invalid yield shows error',
+      (tester) async {
+        await pumpToResult(tester);
+
+        await tester.tap(find.byIcon(Icons.edit));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('yieldField')),
+          '0',
+        );
+        await tester.tap(find.text('Update'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Enter a number > 0'),
+          findsOneWidget,
+        );
+        // Dialog stays open.
+        expect(find.text('Adjust yield'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'cancel preserves original values',
+      (tester) async {
+        await pumpToResult(tester);
+
+        await tester.tap(find.byIcon(Icons.edit));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('439.0'), findsOneWidget);
+        expect(find.text('Makes 1 servings'), findsOneWidget);
+      },
+    );
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -661,4 +832,7 @@ class _CompletableService implements RecipeService {
 
   @override
   Future<RecipeResult> analyzeRecipe(String recipeText) => completer.future;
+
+  @override
+  Future<String?> cleanOcrText(String ocrText) async => null;
 }

@@ -361,3 +361,73 @@ test("a sandbox renewal is picked up minutes after the previous successful check
   assert.equal(await store.getPremiumStatus("u1"), true);
   assert.equal(appleCalls, 2);
 });
+
+test("sandbox confirmed lapse only suppresses refresh for 2 min, not 6 h", () => {
+  // Apple's sandbox status API can briefly return EXPIRED between 5-min
+  // auto-renewals. With the production 6 h window the user stays locked
+  // out for the entire sandbox subscription lifecycle.
+  const sandboxDoc = {
+    ...expiredDoc,
+    environment: "Sandbox",
+    expiresDateMs: NOW - 2 * 60_000,
+    // Checked 1 min ago, after the expiry → confirmed lapse.
+    lastCheckedMs: NOW - 60_000,
+    lastRefreshAttemptMs: NOW - 60_000,
+  };
+  // 1 min after the confirming check: still suppressed.
+  assert.equal(evaluateEntitlement(sandboxDoc, NOW).needsRefresh, false);
+  // 3 min after: past the 2 min sandbox window, refresh allowed.
+  assert.equal(
+    evaluateEntitlement({ ...sandboxDoc, lastCheckedMs: NOW - 3 * 60_000, lastRefreshAttemptMs: NOW - 3 * 60_000 }, NOW).needsRefresh,
+    true
+  );
+});
+
+test("production confirmed lapse still suppresses for 6 h", () => {
+  const prodDoc = {
+    ...expiredDoc,
+    environment: "Production",
+    expiresDateMs: NOW - HOUR,
+    // Checked 3 min ago, well after the expiry → confirmed lapse.
+    lastCheckedMs: NOW - 3 * 60_000,
+    lastRefreshAttemptMs: NOW - 3 * 60_000,
+  };
+  // 3 min after the confirming check: still suppressed for production.
+  assert.equal(evaluateEntitlement(prodDoc, NOW).needsRefresh, false);
+});
+
+test("a sandbox EXPIRED blip recovers on the next request after 2 min", async () => {
+  const db = createFakeFirestore();
+  let clock = NOW;
+  let callCount = 0;
+  const appStore = {
+    async fetchSubscriptionStatus() {
+      callCount += 1;
+      // First call at the renewal boundary: Apple says EXPIRED.
+      // Second call 3 min later: Apple says ACTIVE (renewed).
+      if (callCount === 1) return { status: 2, transaction: null };
+      return { status: 1, transaction: { expiresDate: clock + 5 * 60_000, productId: "premium_monthlysub" } };
+    },
+  };
+  const store = createEntitlementStore({ db, appStore, now: () => clock });
+
+  await store.recordTransaction("u1", {
+    productId: "premium_monthlysub",
+    originalTransactionId: "2000000111",
+    expiresDate: NOW + 5 * 60_000,
+    purchaseDate: NOW,
+    environment: "Sandbox",
+  });
+
+  // Advance past the 5 min sandbox expiry. The first getPremiumStatus
+  // call sees the doc expired and refreshes — Apple says EXPIRED.
+  clock = NOW + 6 * 60_000;
+  assert.equal(await store.getPremiumStatus("u1"), false);
+  assert.equal(callCount, 1);
+
+  // 3 min later: past the 2 min sandbox window, refresh retries.
+  // Apple now says ACTIVE (the renewal landed).
+  clock = NOW + 9 * 60_000;
+  assert.equal(await store.getPremiumStatus("u1"), true);
+  assert.equal(callCount, 2);
+});
