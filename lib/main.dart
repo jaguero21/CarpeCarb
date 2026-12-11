@@ -1992,12 +1992,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     Widget macroChip(
       String label,
       double value,
-      Color color,
-      double? goal, {
+      Color color, {
       bool isCalories = false,
     }) {
       final unit = isCalories ? '' : 'g';
-      final valueStr = '${value.toStringAsFixed(0)}$unit';
 
       return Expanded(
         child: Container(
@@ -2011,30 +2009,12 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
           ),
           child: Column(
             children: [
-              RichText(
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: valueStr,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: color,
-                      ),
-                    ),
-                    if (goal != null)
-                      TextSpan(
-                        text: isCalories
-                            ? ' / ${goal.toStringAsFixed(0)}'
-                            : ' / ${goal.toStringAsFixed(0)}g',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant,
-                        ),
-                      ),
-                  ],
+              Text(
+                '${value.toStringAsFixed(0)}$unit',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: color,
                 ),
               ),
               const SizedBox(height: 2),
@@ -2066,23 +2046,20 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
               'Protein',
               protein,
               AppColors.sky,
-              proteinGoal,
             ),
             const SizedBox(width: 8),
-            macroChip('Fat', fat, AppColors.honey, fatGoal),
+            macroChip('Fat', fat, AppColors.honey),
             const SizedBox(width: 8),
             macroChip(
               'Fiber',
               fiber,
               AppColors.sage,
-              fiberGoal,
             ),
             const SizedBox(width: 8),
             macroChip(
               'Cal',
               calories,
               AppColors.terracotta,
-              caloriesGoal,
               isCalories: true,
             ),
           ],
