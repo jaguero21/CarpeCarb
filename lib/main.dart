@@ -207,23 +207,55 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   bool _carbsFieldFromHandoff = false;
 
   List<FoodItem> foodItems = [];
-  double get totalCarbs => foodItems.fold(0.0, (sum, item) => sum + item.carbs);
+  double get totalCarbs =>
+      foodItems.fold(0.0, (sum, item) => sum + item.carbs);
   bool isLoading = false;
+
+  // Cached computed values — updated by _invalidateFoodCaches()
+  double _cachedTotalCarbs = 0;
+  double _cachedTotalProtein = 0;
+  double _cachedTotalFat = 0;
+  double _cachedTotalFiber = 0;
+  double _cachedTotalCalories = 0;
+  bool _cachedHasMacros = false;
+  List<MealSection> _cachedMealSections = [];
+
+  void _invalidateFoodCaches() {
+    _cachedTotalCarbs = foodItems.fold(
+      0.0,
+      (sum, item) => sum + item.carbs,
+    );
+    var protein = 0.0, fat = 0.0, fiber = 0.0, cal = 0.0;
+    var hasMacros = false;
+    for (final i in foodItems) {
+      protein += i.protein ?? 0;
+      fat += i.fat ?? 0;
+      fiber += i.fiber ?? 0;
+      cal += i.calories ?? 0;
+      if (!hasMacros && i.hasMacros) hasMacros = true;
+    }
+    _cachedTotalProtein = protein;
+    _cachedTotalFat = fat;
+    _cachedTotalFiber = fiber;
+    _cachedTotalCalories = cal;
+    _cachedHasMacros = hasMacros;
+    _cachedMealSections = mealSections(foodItems);
+  }
 
   /// Seconds the current lookup has run, for the status line under the Add
   /// Food button. Counted by a timer rather than read from the clock, so the
   /// messages follow the same time the tests drive.
-  int _lookupSeconds = 0;
+  final ValueNotifier<int> _lookupSeconds = ValueNotifier<int>(0);
   Timer? _lookupTicker;
 
   void _startLookupProgress() {
     _lookupTicker?.cancel();
-    _lookupSeconds = 0;
+    _lookupSeconds.value = 0;
     // timer.tick, not a count of callbacks: a periodic Timer skips the ticks
     // it missed after backgrounding or jank without calling back, but tick
     // still counts the real seconds that passed.
     _lookupTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) setState(() => _lookupSeconds = timer.tick);
+      if (mounted) _lookupSeconds.value = timer.tick;
     });
   }
 
@@ -580,6 +612,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       foodItems.insert(0, item);
       _markArriving([item]);
       showingDailyTotal = false;
+      _invalidateFoodCaches();
     });
     HapticFeedback.lightImpact();
     unawaited(_saveData());
@@ -658,6 +691,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       setState(() {
         foodItems = [];
         dailyCarbGoal = savedGoal;
+        _invalidateFoodCaches();
       });
       await _reloadQuickLog();
       // Siri may have logged food this morning before the app was opened.
@@ -683,6 +717,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     setState(() {
       foodItems = loadedItems;
       dailyCarbGoal = savedGoal;
+      _invalidateFoodCaches();
     });
 
     await _reloadQuickLog();
@@ -714,6 +749,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
         setState(() {
           foodItems.insert(0, foodItem);
           _markArriving([foodItem]);
+          _invalidateFoodCaches();
         });
       }
 
@@ -872,6 +908,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
           foodItems.insert(0, item);
         }
         _markArriving(items);
+        _invalidateFoodCaches();
       });
       unawaited(_recordRecent(items));
 
@@ -987,6 +1024,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
         _isManualEntryMode = false;
         _carbsFieldFromHandoff = false;
       }
+      _invalidateFoodCaches();
     });
     unawaited(_recordRecent([item]));
     HapticFeedback.lightImpact();
@@ -1107,6 +1145,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     setState(() {
       foodItems.addAll(back);
       _markArriving(back);
+      _invalidateFoodCaches();
     });
     await _saveData();
     await _updateWidget();
@@ -1155,6 +1194,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     final snapshot = List<FoodItem>.from(foodItems);
     setState(() {
       foodItems.clear();
+      _invalidateFoodCaches();
     });
     final Future<Set<String>> healthDeleted;
     if (_premiumService.isHealthSyncEnabled) {
@@ -1209,7 +1249,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       );
       return;
     }
-    setState(() => foodItems[index] = updated);
+    setState(() {
+      foodItems[index] = updated;
+      _invalidateFoodCaches();
+    });
     // The chip this food made follows the edit. Only an existing entry is
     // updated, so a recent the user removed stays removed.
     unawaited(_recentFoods
@@ -1257,7 +1300,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     // Gone already if the list changed under the caller.
     if (index == -1) return;
     final removedItem = foodItems[index];
-    setState(() => foodItems.removeAt(index));
+    setState(() {
+      foodItems.removeAt(index);
+      _invalidateFoodCaches();
+    });
     _saveAfterDeleting([removedItem.id]);
     if (forgetRecent) {
       unawaited(_recentFoods
@@ -1292,6 +1338,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
             setState(() {
               foodItems.insert(index.clamp(0, foodItems.length), copy);
               _markArriving([copy]);
+              _invalidateFoodCaches();
             });
             _saveData();
             _updateWidget();
@@ -1937,23 +1984,18 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   }
 
   Widget _buildMacroStrip(bool isDark) {
-    var protein = 0.0, fat = 0.0, fiber = 0.0, calories = 0.0;
-    for (final i in foodItems) {
-      protein += i.protein ?? 0;
-      fat += i.fat ?? 0;
-      fiber += i.fiber ?? 0;
-      calories += i.calories ?? 0;
-    }
+    final protein = _cachedTotalProtein;
+    final fat = _cachedTotalFat;
+    final fiber = _cachedTotalFiber;
+    final calories = _cachedTotalCalories;
 
     Widget macroChip(
       String label,
       double value,
-      Color color,
-      double? goal, {
+      Color color, {
       bool isCalories = false,
     }) {
       final unit = isCalories ? '' : 'g';
-      final valueStr = '${value.toStringAsFixed(0)}$unit';
 
       return Expanded(
         child: Container(
@@ -1967,30 +2009,12 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
           ),
           child: Column(
             children: [
-              RichText(
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: valueStr,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: color,
-                      ),
-                    ),
-                    if (goal != null)
-                      TextSpan(
-                        text: isCalories
-                            ? ' / ${goal.toStringAsFixed(0)}'
-                            : ' / ${goal.toStringAsFixed(0)}g',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant,
-                        ),
-                      ),
-                  ],
+              Text(
+                '${value.toStringAsFixed(0)}$unit',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: color,
                 ),
               ),
               const SizedBox(height: 2),
@@ -2022,23 +2046,20 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
               'Protein',
               protein,
               AppColors.sky,
-              proteinGoal,
             ),
             const SizedBox(width: 8),
-            macroChip('Fat', fat, AppColors.honey, fatGoal),
+            macroChip('Fat', fat, AppColors.honey),
             const SizedBox(width: 8),
             macroChip(
               'Fiber',
               fiber,
               AppColors.sage,
-              fiberGoal,
             ),
             const SizedBox(width: 8),
             macroChip(
               'Cal',
               calories,
               AppColors.terracotta,
-              caloriesGoal,
               isCalories: true,
             ),
           ],
@@ -2067,6 +2088,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       foodItems.insert(0, item);
       _markArriving([item]);
       showingDailyTotal = false;
+      _invalidateFoodCaches();
     });
     // A chip or a saved food: known good, so deleting it keeps its chip.
     unawaited(_recordRecent([item], quickAdd: true));
@@ -2358,31 +2380,27 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
 
             // Page content
             Expanded(
-              child: IndexedStack(
-                index: _currentPage,
-                children: [
-                  _buildHomePage(isDark),
-                  SettingsPage(
-                    key: ValueKey(_settingsInitialTab),
-                    syncStore: _syncStore,
-                    favoritesVersion: _favoritesVersion,
-                    dailyCarbGoal: dailyCarbGoal,
-                    resetHour: resetHour,
-                    foodItems: foodItems,
-                    onAddFood: _addSavedFood,
-                    healthKitService: _healthKitService,
-                    onSettingsChanged: _applySettingsResult,
-                    onFavoritesChanged: _onFavoritesChanged,
-                    premiumService: _premiumService,
-                    cloudSyncService: _cloudSyncService,
-                    onCloudSyncEnabled: () async {
-                      await _initCloudSync();
-                      await _saveData();
-                    },
-                    initialTab: _settingsInitialTab,
-                  ),
-                ],
-              ),
+              child: _currentPage == 0
+                  ? _buildHomePage(isDark)
+                  : SettingsPage(
+                      key: ValueKey(_settingsInitialTab),
+                      syncStore: _syncStore,
+                      favoritesVersion: _favoritesVersion,
+                      dailyCarbGoal: dailyCarbGoal,
+                      resetHour: resetHour,
+                      foodItems: foodItems,
+                      onAddFood: _addSavedFood,
+                      healthKitService: _healthKitService,
+                      onSettingsChanged: _applySettingsResult,
+                      onFavoritesChanged: _onFavoritesChanged,
+                      premiumService: _premiumService,
+                      cloudSyncService: _cloudSyncService,
+                      onCloudSyncEnabled: () async {
+                        await _initCloudSync();
+                        await _saveData();
+                      },
+                      initialTab: _settingsInitialTab,
+                    ),
             ),
           ],
         ),
@@ -2391,6 +2409,9 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   }
 
   Widget _buildHomePage(bool isDark) {
+    // Use cached totals for the build — avoids O(n) fold per access.
+    final totalCarbs = _cachedTotalCarbs;
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       // Tapping anywhere dismisses the keyboard. Without this, VoiceOver saw
@@ -2413,183 +2434,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Total Carbs Card
-                GestureDetector(
-                  onTap: foodItems.isNotEmpty
-                      ? () {
-                          setState(() {
-                            showingDailyTotal = !showingDailyTotal;
-                          });
-                          HapticFeedback.lightImpact();
-                        }
-                      : null,
-                  onLongPress: () {
-                    HapticFeedback.mediumImpact();
-                    _switchToPage(1);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurface : Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black
-                              .withValues(alpha: isDark ? 0.3 : 0.08),
-                          blurRadius: 6,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    // One deliberate stop. Left alone these merge into
-                    // "Apple 25.0g of 100g daily goal, 25" — the raw number,
-                    // the goal line, and a bare percentage the progress bar
-                    // contributes as its value.
-                    child: Semantics(
-                      label: showingDailyTotal || foodItems.isEmpty
-                          ? "Today's total"
-                          : foodItems.first.name,
-                      // The card still draws the goal line and the progress
-                      // bar in the single-food state, and `excludeSemantics`
-                      // hides both — so the day has to be spoken here too or
-                      // it is not spoken at all, which is the state the app
-                      // is in after every add.
-                      value: showingDailyTotal || foodItems.isEmpty
-                          ? carbProgressValue(
-                              total: totalCarbs, goal: dailyCarbGoal)
-                          : '${spokenGrams(foodItems.first.carbs)}. Today, '
-                              '${carbProgressValue(total: totalCarbs, goal: dailyCarbGoal)}',
-                      // The card is a control, not a caption: tapping it
-                      // toggles the two states above. The role and the hint
-                      // are what make that — and the value above — reachable.
-                      // Both are gated on the same condition as the
-                      // GestureDetector's onTap, so an empty day doesn't
-                      // announce a button with nothing to do.
-                      button: foodItems.isNotEmpty,
-                      hint: foodItems.isNotEmpty
-                          ? "Double tap to switch between today's total and "
-                              'the last food logged'
-                          : null,
-                      // The long press has no VoiceOver equivalent, so the
-                      // page it opens is offered as a named action instead.
-                      customSemanticsActions: {
-                        const CustomSemanticsAction(label: 'Open settings'):
-                            () {
-                          HapticFeedback.mediumImpact();
-                          _switchToPage(1);
-                        },
-                      },
-                      excludeSemantics: true,
-                      child: Column(
-                        children: [
-                          // "Today's Total" badge
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.sage.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              showingDailyTotal || foodItems.isEmpty
-                                  ? "Today's Total"
-                                  : foodItems.first.name,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.sage,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          // Large carb number
-                          RichText(
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: showingDailyTotal || foodItems.isEmpty
-                                      ? totalCarbs.toStringAsFixed(1)
-                                      : foodItems.first.carbs
-                                          .toStringAsFixed(1),
-                                  style: TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.w300,
-                                    color:
-                                        Theme.of(context).colorScheme.onSurface,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: 'g',
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w300,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (dailyCarbGoal != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              totalCarbs > dailyCarbGoal!
-                                  ? '${(totalCarbs - dailyCarbGoal!).toStringAsFixed(0)}g over goal'
-                                  : 'of ${dailyCarbGoal!.toStringAsFixed(0)}g daily goal',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: totalCarbs > dailyCarbGoal!
-                                    ? AppColors.terracotta
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            // Linear progress bar
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: (totalCarbs / dailyCarbGoal!)
-                                    .clamp(0.0, 1.0),
-                                minHeight: 8,
-                                backgroundColor: isDark
-                                    ? AppColors.darkBorderMedium
-                                    : AppColors.progressTrack,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  totalCarbs > dailyCarbGoal!
-                                      ? AppColors.terracotta
-                                      : AppColors.sage,
-                                ),
-                              ),
-                            ),
-                          ],
-                          // Macro strip inside the hero card
-                          if (_premiumService.isMacrosEnabled &&
-                              foodItems.any((i) => i.hasMacros)) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(top: 14),
-                              child: Divider(
-                                height: 1,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant
-                                    .withValues(alpha: 0.12),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            _buildMacroStrip(isDark),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Input Card
+                // Input Card (first so it's visible on launch)
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -2830,20 +2675,211 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                       ),
                       if (isLoading) ...[
                         const SizedBox(height: 10),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            lookupProgressMessage(
-                                Duration(seconds: _lookupSeconds)),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: lookupStatusColor(dark: isDark),
+                        ValueListenableBuilder<int>(
+                          valueListenable: _lookupSeconds,
+                          builder: (_, seconds, __) =>
+                              Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              lookupProgressMessage(
+                                Duration(
+                                  seconds: seconds,
+                                ),
+                              ),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: lookupStatusColor(
+                                  dark: isDark,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Total Carbs Card
+                GestureDetector(
+                  onTap: foodItems.isNotEmpty
+                      ? () {
+                          setState(() {
+                            showingDailyTotal = !showingDailyTotal;
+                          });
+                          HapticFeedback.lightImpact();
+                        }
+                      : null,
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    _switchToPage(1);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkSurface
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                              alpha: isDark ? 0.3 : 0.08),
+                          blurRadius: 6,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Semantics(
+                      label: showingDailyTotal ||
+                              foodItems.isEmpty
+                          ? "Today's total"
+                          : foodItems.first.name,
+                      value: showingDailyTotal ||
+                              foodItems.isEmpty
+                          ? carbProgressValue(
+                              total: totalCarbs,
+                              goal: dailyCarbGoal,
+                            )
+                          : '${spokenGrams(foodItems.first.carbs)}'
+                              '. Today, '
+                              '${carbProgressValue(total: totalCarbs, goal: dailyCarbGoal)}',
+                      button: foodItems.isNotEmpty,
+                      hint: foodItems.isNotEmpty
+                          ? "Double tap to switch between "
+                              "today's total and "
+                              'the last food logged'
+                          : null,
+                      customSemanticsActions: {
+                        const CustomSemanticsAction(
+                          label: 'Open settings',
+                        ): () {
+                          HapticFeedback.mediumImpact();
+                          _switchToPage(1);
+                        },
+                      },
+                      excludeSemantics: true,
+                      child: Column(
+                        children: [
+                          // "Today's Total" badge
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.sage
+                                  .withValues(alpha: 0.1),
+                              borderRadius:
+                                  BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              showingDailyTotal ||
+                                      foodItems.isEmpty
+                                  ? "Today's Total"
+                                  : foodItems.first.name,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.sage,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // Large carb number
+                          RichText(
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: showingDailyTotal ||
+                                          foodItems.isEmpty
+                                      ? totalCarbs
+                                          .toStringAsFixed(1)
+                                      : foodItems.first.carbs
+                                          .toStringAsFixed(1),
+                                  style: TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.w300,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: 'g',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w300,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (dailyCarbGoal != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              totalCarbs > dailyCarbGoal!
+                                  ? '${(totalCarbs - dailyCarbGoal!).toStringAsFixed(0)}g over goal'
+                                  : 'of ${dailyCarbGoal!.toStringAsFixed(0)}g daily goal',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color:
+                                    totalCarbs > dailyCarbGoal!
+                                        ? AppColors.terracotta
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            // Linear progress bar
+                            ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value:
+                                    (totalCarbs / dailyCarbGoal!)
+                                        .clamp(0.0, 1.0),
+                                minHeight: 8,
+                                backgroundColor: isDark
+                                    ? AppColors.darkBorderMedium
+                                    : AppColors.progressTrack,
+                                valueColor:
+                                    AlwaysStoppedAnimation<
+                                        Color>(
+                                  totalCarbs > dailyCarbGoal!
+                                      ? AppColors.terracotta
+                                      : AppColors.sage,
+                                ),
+                              ),
+                            ),
+                          ],
+                          // Macro strip inside the hero card
+                          if (_premiumService.isMacrosEnabled &&
+                              _cachedHasMacros) ...[
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: 14),
+                              child: Divider(
+                                height: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(alpha: 0.12),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            _buildMacroStrip(isDark),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
 
@@ -2912,7 +2948,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final section in mealSections(foodItems)) ...[
+                            for (final section in _cachedMealSections) ...[
                               MealSectionHeader(
                                 key: ValueKey('meal-${section.id}'),
                                 section: section,
@@ -2940,6 +2976,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     _purchaseOutcomes?.cancel();
     _dayBoundaryTimer?.cancel();
     _lookupTicker?.cancel();
+    _lookupSeconds.dispose();
     for (final cooldown in _quickLogCooldowns.values) {
       cooldown.cancel();
     }

@@ -25,14 +25,19 @@ void main() {
       expect(result, '1 cup flour\n2 eggs\n3 tbsp sugar');
     });
 
-    test('returns null when the channel throws a PlatformException', () async {
+    test('throws ScannerException when the channel throws a PlatformException', () async {
       messenger.setMockMethodCallHandler(channel, (call) async {
         throw PlatformException(code: 'SCANNER_ERROR', message: 'Camera failed');
       });
 
-      final result = await ScannerChannel.scanDocument();
-
-      expect(result, isNull);
+      expect(
+        () => ScannerChannel.scanDocument(),
+        throwsA(isA<ScannerException>().having(
+          (e) => e.message,
+          'message',
+          'Camera failed',
+        )),
+      );
     });
 
     test('returns null when the channel returns null (user cancelled)', () async {

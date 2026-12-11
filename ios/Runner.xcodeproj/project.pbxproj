@@ -28,6 +28,7 @@
 		494AB0641B14D64D6BC7BAC3 /* CarpeCarb Share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F2872A1BF22CFE88146EF326 /* CarpeCarb Share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		748D9219686578C8C838522D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A8BB0311FCC3CAB43A754DEA /* PrivacyInfo.xcprivacy */; };
+		7947BE18E3951A314C4F1708 /* VisionOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4355E841C54D131B598C27BF /* VisionOCR.swift */; };
 		83D36BB7489E8FE8903F121B /* ShareChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01CF6FBF8A370B1E8D7ACB6 /* ShareChannel.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
@@ -111,6 +112,7 @@
 		36916A9A4A520E91C14F37D8 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		3D7B1C5832F293D22C8EF64E /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		4355E841C54D131B598C27BF /* VisionOCR.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VisionOCR.swift; sourceTree = "<group>"; };
 		4E586F3F9EEAD89FCFA40578 /* Pods-Runner.alpha.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.alpha.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.alpha.xcconfig"; sourceTree = "<group>"; };
 		55E09EAB289EE613E04A14F9 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		5DCF97C8B2DA0EE20484F8BD /* OcrChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OcrChannel.swift; sourceTree = "<group>"; };
@@ -271,6 +273,7 @@
 				5DCF97C8B2DA0EE20484F8BD /* OcrChannel.swift */,
 				AE5665DDDEFC39908AF95449 /* ScannerChannel.swift */,
 				C01CF6FBF8A370B1E8D7ACB6 /* ShareChannel.swift */,
+				4355E841C54D131B598C27BF /* VisionOCR.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -654,6 +657,7 @@
 				BF48E72FDCAE7BE3B72E9DB2 /* OcrChannel.swift in Sources */,
 				3D3731A6C72E2205593DAE03 /* ScannerChannel.swift in Sources */,
 				83D36BB7489E8FE8903F121B /* ShareChannel.swift in Sources */,
+				7947BE18E3951A314C4F1708 /* VisionOCR.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

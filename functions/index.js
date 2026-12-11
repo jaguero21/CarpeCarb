@@ -9,6 +9,7 @@ const { createRateLimiter } = require("./src/rateLimit");
 const { lookupFoods } = require("./src/perplexity");
 const { lookupFoodsUsda } = require("./src/lookup");
 const { analyzeRecipe } = require("./src/recipe");
+const { cleanOcrText } = require("./src/cleanOcr");
 const { createQuotaStore } = require("./src/quota");
 const { createAppStore } = require("./src/appStore");
 const { createEntitlementStore } = require("./src/entitlements");
@@ -87,6 +88,7 @@ function getHandlers() {
           usdaKey: usdaApiKey.value().trim(),
         }, { weight }),
     analyzeRecipe: (sanitized) => analyzeRecipe(sanitized, perplexityApiKey.value()),
+    cleanOcrText: (text) => cleanOcrText(text, perplexityApiKey.value()),
     verifyTransaction: appStore.verifyTransaction,
     recordTransaction: entitlements.recordTransaction,
     now,
@@ -132,4 +134,18 @@ exports.analyzeRecipe = onCall(
     timeoutSeconds: 90,
   },
   (request) => getHandlers().analyzeRecipe(request)
+);
+
+/**
+ * Cleans up garbled OCR text from a handwritten recipe scan.
+ * Uses Perplexity sonar (fast model, no web search) to fix
+ * misspelled ingredients and measurements. Does not count
+ * against the user's daily lookup quota.
+ */
+exports.cleanOcrText = onCall(
+  {
+    secrets: [perplexityApiKey, ...APP_STORE_SECRETS],
+    timeoutSeconds: 30,
+  },
+  (request) => getHandlers().cleanOcr(request)
 );

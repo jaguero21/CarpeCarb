@@ -24,6 +24,7 @@ function describe(err) {
  *   releaseLookup: (uid: string, dayKey: string) => Promise<void>,
  *   lookupFoods: (sanitized: string) => Promise<{items: object[], citations: string[]}>,
  *   analyzeRecipe: (sanitized: string) => Promise<{name: string, totalYield: object, perServing: object, ingredients: object[], citations: string[]}>,
+ *   cleanOcrText: (text: string) => Promise<string>,
  *   verifyTransaction: (jws: string) => Promise<object>,
  *   recordTransaction: (uid: string, payload: object) => Promise<boolean>,
  *   now: () => number,
@@ -234,7 +235,34 @@ function createHandlers(deps) {
     };
   }
 
-  return { getMultipleCarbCounts, analyzeRecipe, validateAppStoreReceipt };
+  async function cleanOcr(request) {
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "Authentication required.");
+    }
+    const uid = request.auth.uid;
+
+    // 10 OCR cleanups per minute per user
+    await deps.checkRateLimit(uid, "cleanOcr", 10, 60);
+
+    const data = request.data || {};
+    const text = data.text;
+    if (typeof text !== "string" || text.trim().length === 0) {
+      throw new HttpsError("invalid-argument", "text is required.");
+    }
+    if (text.length > 5000) {
+      throw new HttpsError("invalid-argument", "Text is too long.");
+    }
+
+    try {
+      const cleaned = await deps.cleanOcrText(text);
+      return { text: cleaned };
+    } catch (err) {
+      console.error(`[cleanOcr] Failed for ${uid}: ${err.message}`);
+      throw new HttpsError("internal", "Could not clean OCR text.");
+    }
+  }
+
+  return { getMultipleCarbCounts, analyzeRecipe, validateAppStoreReceipt, cleanOcr };
 }
 
 module.exports = { createHandlers };

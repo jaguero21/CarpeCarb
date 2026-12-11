@@ -85,28 +85,6 @@ class OcrChannel {
     }
 
     private func performOCR(on cgImage: CGImage) async throws -> String {
-        return try await withCheckedThrowingContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, error in
-                if let error = error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-
-                let observations = request.results as? [VNRecognizedTextObservation] ?? []
-                let lines = observations.compactMap { observation in
-                    observation.topCandidates(1).first?.string
-                }
-                continuation.resume(returning: lines.joined(separator: "\n"))
-            }
-
-            request.recognitionLevel = .accurate
-
-            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-            do {
-                try handler.perform([request])
-            } catch {
-                continuation.resume(throwing: error)
-            }
-        }
+        try await VisionOCR.recognizeText(in: cgImage)
     }
 }
