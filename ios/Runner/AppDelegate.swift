@@ -12,6 +12,8 @@ import os.log
   private var cloudSyncChannel: CloudSyncChannel?
   private var siriBufferChannel: SiriBufferChannel?
   private var ocrChannel: OcrChannel?
+  private var scannerChannel: ScannerChannel?
+  private var shareChannel: ShareChannel?
   private let logger = Logger(subsystem: "com.carpecarb", category: "AppDelegate")
 
   override func application(
@@ -67,6 +69,12 @@ import os.log
 
     ocrChannel = OcrChannel(messenger: registrar.messenger())
     logger.info("✓ OcrChannel registered successfully")
+
+    scannerChannel = ScannerChannel(messenger: registrar.messenger())
+    logger.info("✓ ScannerChannel registered successfully")
+
+    shareChannel = ShareChannel(messenger: registrar.messenger())
+    logger.info("✓ ShareChannel registered successfully")
   }
   
   /// Logs the lifecycle transitions iOS 26 deprecated as delegate overrides.

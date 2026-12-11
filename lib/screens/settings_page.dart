@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -51,6 +52,7 @@ class SettingsPage extends StatefulWidget {
 
   final int initialTab;
   final int favoritesVersion;
+  final List<FoodItem> foodItems;
 
   const SettingsPage({
     super.key,
@@ -66,6 +68,7 @@ class SettingsPage extends StatefulWidget {
     this.initialTab = 0,
     this.favoritesVersion = 0,
     this.syncStore,
+    this.foodItems = const [],
   });
 
   /// The home screen's store, so favourite edits here queue behind a merge
@@ -90,6 +93,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late TextEditingController _goalController;
   late int _resetHour;
   String? _goalError;
+  Timer? _saveDebounce;
 
   // Macro goal state
   final TextEditingController _proteinGoalController = TextEditingController();
@@ -159,6 +163,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    _saveDebounce?.cancel();
     _savedFoodsLoadToken++;
     _historyLoadToken++;
     _macroGoalsLoadToken++;
@@ -380,6 +385,14 @@ class _SettingsPageState extends State<SettingsPage> {
     return true;
   }
 
+  void _debouncedSave() {
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(
+      const Duration(milliseconds: 800),
+      _saveGoals,
+    );
+  }
+
   Future<void> _saveGoals() async {
     if (!_validateAndSave()) return;
     final protein = _parseMacroGoal(_proteinGoalController);
@@ -404,14 +417,6 @@ class _SettingsPageState extends State<SettingsPage> {
       caloriesGoal: calories,
     );
     widget.onSettingsChanged?.call(result);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Settings saved'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
   }
 
   Future<void> _loadPremiumProducts() async {
@@ -507,8 +512,6 @@ class _SettingsPageState extends State<SettingsPage> {
       FocusNode node, {
       bool showPrevious = true,
       bool showNext = true,
-      bool doneSaves = false,
-      String doneLabel = 'Done',
     }) {
       final buttons = <Widget Function(FocusNode)>[];
 
@@ -532,13 +535,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
       buttons.add(
         (_) => _keyboardToolbarButton(
-          label: doneLabel,
+          label: 'Done',
           isPrimary: true,
           onPressed: () {
             _dismissKeyboard();
-            if (doneSaves) {
-              _saveGoals();
-            }
           },
         ),
       );
@@ -560,8 +560,6 @@ class _SettingsPageState extends State<SettingsPage> {
         itemFor(
           _caloriesGoalFocusNode,
           showNext: false,
-          doneSaves: true,
-          doneLabel: 'Save',
         ),
       ],
     );
@@ -970,201 +968,248 @@ class _SettingsPageState extends State<SettingsPage> {
     return KeyboardActions(
       config: _buildGoalKeyboardActionsConfig(),
       child: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        keyboardDismissBehavior:
+            ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.symmetric(horizontal: 24.0),
         children: [
           // Daily Carb Goal card
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                  blurRadius: 6,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _buildIconBadge(Icons.adjust),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Daily Carb Goal',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Set a daily target for carb intake',
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: colorScheme.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _goalController,
-                  focusNode: _goalFocusNode,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) {
-                    _dismissKeyboard();
-                    _saveGoals();
-                  },
-                  onTapOutside: (_) => _dismissKeyboard(),
-                  decoration: InputDecoration(
-                    hintText: 'e.g. 50',
-                    suffixText: 'g',
-                    errorText: _goalError,
-                  ),
-                  onChanged: (_) {
-                    if (_goalError != null) {
-                      setState(() => _goalError = null);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
+          _buildCarbGoalCard(colorScheme, isDark),
 
           const SizedBox(height: 16),
 
           // Daily Reset Time card
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                  blurRadius: 6,
-                  offset: const Offset(0, 4),
+          _buildResetTimeCard(colorScheme, isDark),
+
+          // Macro Goals card — always visible
+          const SizedBox(height: 16),
+          _buildMacroGoalsCard(colorScheme, isDark),
+
+          const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+
+  void _showResetTimePicker() {
+    var pendingHour = _resetHour;
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (ctx) => Container(
+        height: 260,
+        color: CupertinoColors.systemBackground
+            .resolveFrom(ctx),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  CupertinoButton(
+                    child: const Text('Done'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      setState(
+                        () => _resetHour = pendingHour,
+                      );
+                      _debouncedSave();
+                    },
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoPicker(
+                  scrollController:
+                      FixedExtentScrollController(
+                    initialItem: _resetHour,
+                  ),
+                  itemExtent: 40,
+                  onSelectedItemChanged: (i) =>
+                      pendingHour = i,
+                  children: List.generate(
+                    24,
+                    (i) => Center(
+                      child: Text(
+                        _formatHour(i),
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                    ),
+                  ),
                 ),
-              ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCarbGoalCard(
+    ColorScheme colorScheme,
+    bool isDark,
+  ) {
+    final totalCarbs = widget.foodItems.fold(
+      0.0,
+      (sum, item) => sum + item.carbs,
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: isDark ? 0.3 : 0.08,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+            blurRadius: 6,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _buildIconBadge(Icons.adjust),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildIconBadge(Icons.schedule),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Daily Reset Time',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'When your daily carb count resets to zero',
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: colorScheme.onSurfaceVariant),
-                          ),
-                        ],
+                    Text(
+                      'Daily Carb Goal',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Today: ${totalCarbs.toStringAsFixed(0)}g',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color:
-                        isDark ? AppColors.darkBackground : AppColors.inputFill,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int>(
-                      value: _resetHour,
-                      isExpanded: true,
-                      dropdownColor: colorScheme.surface,
-                      items: List.generate(24, (i) => i).map((hour) {
-                        return DropdownMenuItem<int>(
-                          value: hour,
-                          child: Text(
-                            _formatHour(hour),
-                            style: TextStyle(
-                                fontSize: 15, color: colorScheme.onSurface),
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _resetHour = value);
-                        }
-                      },
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _goalController,
+            focusNode: _goalFocusNode,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _dismissKeyboard(),
+            onTapOutside: (_) => _dismissKeyboard(),
+            decoration: InputDecoration(
+              hintText: 'e.g. 50',
+              suffixText: 'g',
+              errorText: _goalError,
+            ),
+            onChanged: (_) {
+              if (_goalError != null) {
+                setState(() => _goalError = null);
+              }
+              _debouncedSave();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResetTimeCard(
+    ColorScheme colorScheme,
+    bool isDark,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: isDark ? 0.3 : 0.08,
+            ),
+            blurRadius: 6,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _buildIconBadge(Icons.schedule),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Daily Reset Time',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'When your daily carb count resets',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          GestureDetector(
+            onTap: _showResetTimePicker,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? AppColors.darkBackground
+                    : AppColors.inputFill,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _formatHour(_resetHour),
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: colorScheme.onSurface,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-
-          // Macro Goals card — only shown when macros feature is enabled
-          if (widget.premiumService?.isMacrosEnabled == true) ...[
-            const SizedBox(height: 16),
-            _buildMacroGoalsCard(colorScheme, isDark),
-          ],
-
-          const SizedBox(height: 32),
-
-          // Save button with gradient
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.sage.withValues(alpha: 0.2),
-                  blurRadius: 15,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ElevatedButton(
-              onPressed: _saveGoals,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-              ),
-              child: const Text(
-                'Save Changes',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white,
-                ),
+                  Icon(
+                    Icons.unfold_more,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ],
               ),
             ),
           ),
@@ -1173,14 +1218,27 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _buildMacroGoalsCard(ColorScheme colorScheme, bool isDark) {
+  Widget _buildMacroGoalsCard(
+    ColorScheme colorScheme,
+    bool isDark,
+  ) {
+    final enabled =
+        widget.premiumService?.isMacrosEnabled == true;
+
+    double todayTotal(double? Function(FoodItem) pick) =>
+        widget.foodItems.fold(
+          0.0,
+          (sum, item) => sum + (pick(item) ?? 0),
+        );
+
     Widget field(
       String label,
       String hint,
       TextEditingController controller,
       FocusNode focusNode,
       TextInputAction textInputAction,
-      VoidCallback onSubmitted, {
+      VoidCallback onSubmitted,
+      double today, {
       bool isCalories = false,
     }) {
       return Padding(
@@ -1189,31 +1247,69 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             SizedBox(
               width: 80,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: enabled
+                          ? colorScheme.onSurfaceVariant
+                          : colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.4),
+                    ),
+                  ),
+                  Text(
+                    '${today.toStringAsFixed(0)}'
+                    '${isCalories ? '' : 'g'} today',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
               child: TextField(
                 controller: controller,
                 focusNode: focusNode,
+                enabled: enabled,
                 keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                    const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 textInputAction: textInputAction,
                 onSubmitted: (_) => onSubmitted(),
                 onTapOutside: (_) => _dismissKeyboard(),
+                onChanged: (_) => _debouncedSave(),
                 decoration: InputDecoration(
                   hintText: hint,
                   suffixText: isCalories ? 'kcal' : 'g',
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
+                  contentPadding:
+                      const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
                   ),
+                  suffixIcon: controller.text.isNotEmpty &&
+                          enabled
+                      ? IconButton(
+                          icon: Icon(
+                            Icons.close,
+                            size: 18,
+                            color:
+                                colorScheme.onSurfaceVariant,
+                          ),
+                          onPressed: () {
+                            controller.clear();
+                            _debouncedSave();
+                            setState(() {});
+                          },
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -1229,7 +1325,9 @@ class _SettingsPageState extends State<SettingsPage> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+            color: Colors.black.withValues(
+              alpha: isDark ? 0.3 : 0.08,
+            ),
             blurRadius: 6,
             offset: const Offset(0, 4),
           ),
@@ -1251,12 +1349,17 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
+                        color: enabled
+                            ? colorScheme.onSurface
+                            : colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Set daily targets for each macro',
+                      enabled
+                          ? 'Set daily targets for each macro'
+                          : 'Enable Macros in Features to '
+                              'set goals',
                       style: TextStyle(
                         fontSize: 13,
                         color: colorScheme.onSurfaceVariant,
@@ -1265,6 +1368,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
               ),
+              if (!enabled)
+                Icon(
+                  Icons.lock_outline,
+                  size: 20,
+                  color: colorScheme.onSurfaceVariant
+                      .withValues(alpha: 0.5),
+                ),
             ],
           ),
           const SizedBox(height: 20),
@@ -1275,6 +1385,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _proteinGoalFocusNode,
             TextInputAction.next,
             () => _fatGoalFocusNode.requestFocus(),
+            todayTotal((i) => i.protein),
           ),
           field(
             'Fat',
@@ -1283,6 +1394,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _fatGoalFocusNode,
             TextInputAction.next,
             () => _fiberGoalFocusNode.requestFocus(),
+            todayTotal((i) => i.fat),
           ),
           field(
             'Fiber',
@@ -1291,6 +1403,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _fiberGoalFocusNode,
             TextInputAction.next,
             () => _caloriesGoalFocusNode.requestFocus(),
+            todayTotal((i) => i.fiber),
           ),
           field(
             'Calories',
@@ -1298,10 +1411,8 @@ class _SettingsPageState extends State<SettingsPage> {
             _caloriesGoalController,
             _caloriesGoalFocusNode,
             TextInputAction.done,
-            () {
-              _dismissKeyboard();
-              _saveGoals();
-            },
+            () => _dismissKeyboard(),
+            todayTotal((i) => i.calories),
             isCalories: true,
           ),
         ],

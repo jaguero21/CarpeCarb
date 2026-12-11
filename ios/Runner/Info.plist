@@ -37,6 +37,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>CarpeCarb uses the camera to scan recipes and read their nutritional information.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>CarpeCarb reads your carb intake history from Apple Health to show trends and daily totals.</string>
 	<key>NSHealthUpdateUsageDescription</key>
