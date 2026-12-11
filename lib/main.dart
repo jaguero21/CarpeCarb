@@ -207,23 +207,55 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   bool _carbsFieldFromHandoff = false;
 
   List<FoodItem> foodItems = [];
-  double get totalCarbs => foodItems.fold(0.0, (sum, item) => sum + item.carbs);
+  double get totalCarbs =>
+      foodItems.fold(0.0, (sum, item) => sum + item.carbs);
   bool isLoading = false;
+
+  // Cached computed values — updated by _invalidateFoodCaches()
+  double _cachedTotalCarbs = 0;
+  double _cachedTotalProtein = 0;
+  double _cachedTotalFat = 0;
+  double _cachedTotalFiber = 0;
+  double _cachedTotalCalories = 0;
+  bool _cachedHasMacros = false;
+  List<MealSection> _cachedMealSections = [];
+
+  void _invalidateFoodCaches() {
+    _cachedTotalCarbs = foodItems.fold(
+      0.0,
+      (sum, item) => sum + item.carbs,
+    );
+    var protein = 0.0, fat = 0.0, fiber = 0.0, cal = 0.0;
+    var hasMacros = false;
+    for (final i in foodItems) {
+      protein += i.protein ?? 0;
+      fat += i.fat ?? 0;
+      fiber += i.fiber ?? 0;
+      cal += i.calories ?? 0;
+      if (!hasMacros && i.hasMacros) hasMacros = true;
+    }
+    _cachedTotalProtein = protein;
+    _cachedTotalFat = fat;
+    _cachedTotalFiber = fiber;
+    _cachedTotalCalories = cal;
+    _cachedHasMacros = hasMacros;
+    _cachedMealSections = mealSections(foodItems);
+  }
 
   /// Seconds the current lookup has run, for the status line under the Add
   /// Food button. Counted by a timer rather than read from the clock, so the
   /// messages follow the same time the tests drive.
-  int _lookupSeconds = 0;
+  final ValueNotifier<int> _lookupSeconds = ValueNotifier<int>(0);
   Timer? _lookupTicker;
 
   void _startLookupProgress() {
     _lookupTicker?.cancel();
-    _lookupSeconds = 0;
+    _lookupSeconds.value = 0;
     // timer.tick, not a count of callbacks: a periodic Timer skips the ticks
     // it missed after backgrounding or jank without calling back, but tick
     // still counts the real seconds that passed.
     _lookupTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) setState(() => _lookupSeconds = timer.tick);
+      if (mounted) _lookupSeconds.value = timer.tick;
     });
   }
 
@@ -580,6 +612,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       foodItems.insert(0, item);
       _markArriving([item]);
       showingDailyTotal = false;
+      _invalidateFoodCaches();
     });
     HapticFeedback.lightImpact();
     unawaited(_saveData());
@@ -658,6 +691,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       setState(() {
         foodItems = [];
         dailyCarbGoal = savedGoal;
+        _invalidateFoodCaches();
       });
       await _reloadQuickLog();
       // Siri may have logged food this morning before the app was opened.
@@ -683,6 +717,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     setState(() {
       foodItems = loadedItems;
       dailyCarbGoal = savedGoal;
+      _invalidateFoodCaches();
     });
 
     await _reloadQuickLog();
@@ -714,6 +749,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
         setState(() {
           foodItems.insert(0, foodItem);
           _markArriving([foodItem]);
+          _invalidateFoodCaches();
         });
       }
 
@@ -872,6 +908,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
           foodItems.insert(0, item);
         }
         _markArriving(items);
+        _invalidateFoodCaches();
       });
       unawaited(_recordRecent(items));
 
@@ -987,6 +1024,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
         _isManualEntryMode = false;
         _carbsFieldFromHandoff = false;
       }
+      _invalidateFoodCaches();
     });
     unawaited(_recordRecent([item]));
     HapticFeedback.lightImpact();
@@ -1107,6 +1145,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     setState(() {
       foodItems.addAll(back);
       _markArriving(back);
+      _invalidateFoodCaches();
     });
     await _saveData();
     await _updateWidget();
@@ -1155,6 +1194,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     final snapshot = List<FoodItem>.from(foodItems);
     setState(() {
       foodItems.clear();
+      _invalidateFoodCaches();
     });
     final Future<Set<String>> healthDeleted;
     if (_premiumService.isHealthSyncEnabled) {
@@ -1209,7 +1249,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       );
       return;
     }
-    setState(() => foodItems[index] = updated);
+    setState(() {
+      foodItems[index] = updated;
+      _invalidateFoodCaches();
+    });
     // The chip this food made follows the edit. Only an existing entry is
     // updated, so a recent the user removed stays removed.
     unawaited(_recentFoods
@@ -1257,7 +1300,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     // Gone already if the list changed under the caller.
     if (index == -1) return;
     final removedItem = foodItems[index];
-    setState(() => foodItems.removeAt(index));
+    setState(() {
+      foodItems.removeAt(index);
+      _invalidateFoodCaches();
+    });
     _saveAfterDeleting([removedItem.id]);
     if (forgetRecent) {
       unawaited(_recentFoods
@@ -1292,6 +1338,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
             setState(() {
               foodItems.insert(index.clamp(0, foodItems.length), copy);
               _markArriving([copy]);
+              _invalidateFoodCaches();
             });
             _saveData();
             _updateWidget();
@@ -1937,13 +1984,10 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   }
 
   Widget _buildMacroStrip(bool isDark) {
-    var protein = 0.0, fat = 0.0, fiber = 0.0, calories = 0.0;
-    for (final i in foodItems) {
-      protein += i.protein ?? 0;
-      fat += i.fat ?? 0;
-      fiber += i.fiber ?? 0;
-      calories += i.calories ?? 0;
-    }
+    final protein = _cachedTotalProtein;
+    final fat = _cachedTotalFat;
+    final fiber = _cachedTotalFiber;
+    final calories = _cachedTotalCalories;
 
     Widget macroChip(
       String label,
@@ -2067,6 +2111,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       foodItems.insert(0, item);
       _markArriving([item]);
       showingDailyTotal = false;
+      _invalidateFoodCaches();
     });
     // A chip or a saved food: known good, so deleting it keeps its chip.
     unawaited(_recordRecent([item], quickAdd: true));
@@ -2358,31 +2403,27 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
 
             // Page content
             Expanded(
-              child: IndexedStack(
-                index: _currentPage,
-                children: [
-                  _buildHomePage(isDark),
-                  SettingsPage(
-                    key: ValueKey(_settingsInitialTab),
-                    syncStore: _syncStore,
-                    favoritesVersion: _favoritesVersion,
-                    dailyCarbGoal: dailyCarbGoal,
-                    resetHour: resetHour,
-                    foodItems: foodItems,
-                    onAddFood: _addSavedFood,
-                    healthKitService: _healthKitService,
-                    onSettingsChanged: _applySettingsResult,
-                    onFavoritesChanged: _onFavoritesChanged,
-                    premiumService: _premiumService,
-                    cloudSyncService: _cloudSyncService,
-                    onCloudSyncEnabled: () async {
-                      await _initCloudSync();
-                      await _saveData();
-                    },
-                    initialTab: _settingsInitialTab,
-                  ),
-                ],
-              ),
+              child: _currentPage == 0
+                  ? _buildHomePage(isDark)
+                  : SettingsPage(
+                      key: ValueKey(_settingsInitialTab),
+                      syncStore: _syncStore,
+                      favoritesVersion: _favoritesVersion,
+                      dailyCarbGoal: dailyCarbGoal,
+                      resetHour: resetHour,
+                      foodItems: foodItems,
+                      onAddFood: _addSavedFood,
+                      healthKitService: _healthKitService,
+                      onSettingsChanged: _applySettingsResult,
+                      onFavoritesChanged: _onFavoritesChanged,
+                      premiumService: _premiumService,
+                      cloudSyncService: _cloudSyncService,
+                      onCloudSyncEnabled: () async {
+                        await _initCloudSync();
+                        await _saveData();
+                      },
+                      initialTab: _settingsInitialTab,
+                    ),
             ),
           ],
         ),
@@ -2391,6 +2432,9 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   }
 
   Widget _buildHomePage(bool isDark) {
+    // Use cached totals for the build — avoids O(n) fold per access.
+    final totalCarbs = _cachedTotalCarbs;
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       // Tapping anywhere dismisses the keyboard. Without this, VoiceOver saw
@@ -2567,7 +2611,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                           ],
                           // Macro strip inside the hero card
                           if (_premiumService.isMacrosEnabled &&
-                              foodItems.any((i) => i.hasMacros)) ...[
+                              _cachedHasMacros) ...[
                             Padding(
                               padding: const EdgeInsets.only(top: 14),
                               child: Divider(
@@ -2830,15 +2874,24 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                       ),
                       if (isLoading) ...[
                         const SizedBox(height: 10),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            lookupProgressMessage(
-                                Duration(seconds: _lookupSeconds)),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: lookupStatusColor(dark: isDark),
+                        ValueListenableBuilder<int>(
+                          valueListenable: _lookupSeconds,
+                          builder: (_, seconds, __) =>
+                              Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              lookupProgressMessage(
+                                Duration(
+                                  seconds: seconds,
+                                ),
+                              ),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: lookupStatusColor(
+                                  dark: isDark,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -2912,7 +2965,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final section in mealSections(foodItems)) ...[
+                            for (final section in _cachedMealSections) ...[
                               MealSectionHeader(
                                 key: ValueKey('meal-${section.id}'),
                                 section: section,
@@ -2940,6 +2993,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     _purchaseOutcomes?.cancel();
     _dayBoundaryTimer?.cancel();
     _lookupTicker?.cancel();
+    _lookupSeconds.dispose();
     for (final cooldown in _quickLogCooldowns.values) {
       cooldown.cancel();
     }
