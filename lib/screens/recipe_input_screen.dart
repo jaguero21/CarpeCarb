@@ -10,6 +10,7 @@ import '../services/scanner_channel.dart';
 import '../services/share_channel.dart';
 import '../utils/input_validation.dart';
 import '../utils/recipe_formatter.dart';
+import '../utils/scan_text_formatter.dart';
 import '../utils/user_facing_exception.dart';
 import '../widgets/serving_picker.dart';
 
@@ -50,6 +51,7 @@ class RecipeInputScreen extends StatefulWidget {
 
 class _RecipeInputScreenState extends State<RecipeInputScreen> {
   _RecipeScreenState _phase = _RecipeScreenState.input;
+  bool _isScanning = false;
 
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
@@ -57,6 +59,10 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
   String? _inputError;
   RecipeResult? _result;
   ServingInfo? _serving;
+
+  // Originals for yield recomputation (avoid rounding drift).
+  Nutrients? _originalBase;
+  double? _originalYield;
 
   RecipeService get _service => widget.recipeService ?? RecipeService();
   Future<String?> Function() get _scan =>
@@ -99,6 +105,79 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
     return 'Makes $amountStr $unit';
   }
 
+  Future<void> _editYield() async {
+    final controller = TextEditingController(
+      text: _result!.totalYield.amount.toInt().toString(),
+    );
+    final newAmount = await showDialog<double>(
+      context: context,
+      builder: (ctx) {
+        String? error;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Text('Adjust yield'),
+            content: TextField(
+              controller: controller,
+              keyboardType:
+                  const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              key: const Key('yieldField'),
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'How many servings?',
+                errorText: error,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  final v = double.tryParse(
+                    controller.text.trim(),
+                  );
+                  if (v == null || v <= 0) {
+                    setDialogState(
+                      () => error = 'Enter a number > 0',
+                    );
+                    return;
+                  }
+                  Navigator.pop(ctx, v);
+                },
+                child: const Text('Update'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (newAmount == null || !mounted) return;
+
+    final factor = _originalYield! / newAmount;
+    final newBase = _originalBase!.scaled(factor);
+    final result = _result!;
+    setState(() {
+      _result = RecipeResult(
+        name: result.name,
+        totalYield: result.totalYield.copyWith(
+          amount: newAmount,
+        ),
+        perServing: newBase,
+        ingredients: result.ingredients,
+        citations: result.citations,
+        quota: result.quota,
+      );
+      _serving = ServingInfo.recipe(
+        base: newBase,
+        gramsPerServing:
+            result.totalYield.gramsPerServing,
+      );
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Actions
   // ---------------------------------------------------------------------------
@@ -127,6 +206,8 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
       setState(() {
         _result = result;
         _serving = serving;
+        _originalBase = result.perServing;
+        _originalYield = result.totalYield.amount;
         _phase = _RecipeScreenState.result;
       });
       // Apply server quota if available.
@@ -174,7 +255,25 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
   }
 
   Future<void> _scanRecipe() async {
-    final scanned = await _scan();
+    setState(() => _isScanning = true);
+    final String? scanned;
+    try {
+      scanned = await _scan();
+    } on ScannerException catch (e) {
+      if (!mounted) return;
+      setState(() => _isScanning = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+      return;
+    } finally {
+      if (mounted && _isScanning) {
+        setState(() => _isScanning = false);
+      }
+    }
     if (!mounted || scanned == null || scanned.trim().isEmpty) return;
 
     if (_controller.text.trim().isNotEmpty) {
@@ -199,10 +298,28 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
       if (replace != true) return;
     }
 
-    _controller.text = scanned;
+    final formatted = ScanTextFormatter.format(scanned);
+
+    // Show regex-cleaned text immediately so the user sees progress.
+    _controller.text = formatted;
     _controller.selection =
-        TextSelection.collapsed(offset: scanned.length);
+        TextSelection.collapsed(offset: formatted.length);
     setState(() => _inputError = null);
+
+    // AI cleanup in the background — replaces the text when done.
+    // Skip if the user already started editing.
+    final cleaned = await _service.cleanOcrText(formatted);
+    if (!mounted) return;
+    if (cleaned != null &&
+        cleaned.trim().isNotEmpty &&
+        _controller.text == formatted) {
+      _focusNode.unfocus();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (!mounted) return;
+      _controller.text = cleaned;
+      _controller.selection =
+          TextSelection.collapsed(offset: cleaned.length);
+    }
   }
 
   void _saveRecipe() {
@@ -334,9 +451,17 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
                   const SizedBox(width: 8),
                   IconButton(
                     key: const Key('scanButton'),
-                    icon: const Icon(Icons.document_scanner_outlined),
+                    icon: _isScanning
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.document_scanner_outlined),
                     tooltip: 'Scan recipe',
-                    onPressed: _scanRecipe,
+                    onPressed: _isScanning ? null : _scanRecipe,
                     style: IconButton.styleFrom(
                       backgroundColor: Theme.of(context)
                           .colorScheme
@@ -485,11 +610,28 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            _yieldSubtitle(result),
-            style: TextStyle(
-              fontSize: 14,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          GestureDetector(
+            onTap: _editYield,
+            child: Row(
+              children: [
+                Text(
+                  _yieldSubtitle(result),
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.edit,
+                  size: 16,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
+                ),
+              ],
             ),
           ),
 

@@ -1945,75 +1945,104 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
       calories += i.calories ?? 0;
     }
 
-    Widget col(String label, double value, double? goal,
-        {bool isCalories = false}) {
+    Widget macroChip(
+      String label,
+      double value,
+      Color color,
+      double? goal, {
+      bool isCalories = false,
+    }) {
       final unit = isCalories ? '' : 'g';
-      final valueStr = value.toStringAsFixed(0);
-      final goalStr = goal != null
-          ? (isCalories
-              ? ' / ${goal.toStringAsFixed(0)}'
-              : ' / ${goal.toStringAsFixed(0)}g')
-          : null;
+      final valueStr = '${value.toStringAsFixed(0)}$unit';
 
       return Expanded(
-        child: Column(
-          children: [
-            RichText(
-              text: TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$valueStr$unit',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  if (goalStr != null)
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: 10,
+            horizontal: 8,
+          ),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              RichText(
+                text: TextSpan(
+                  children: [
                     TextSpan(
-                      text: goalStr,
+                      text: valueStr,
                       style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: color,
                       ),
                     ),
-                ],
+                    if (goal != null)
+                      TextSpan(
+                        text: isCalories
+                            ? ' / ${goal.toStringAsFixed(0)}'
+                            : ' / ${goal.toStringAsFixed(0)}g',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
 
-    Widget divider() => Container(
-          width: 1,
-          height: 28,
-          color: Theme.of(context)
-              .colorScheme
-              .onSurfaceVariant
-              .withValues(alpha: 0.15),
-        );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        children: [
-          col('Protein', protein, proteinGoal),
-          divider(),
-          col('Fat', fat, fatGoal),
-          divider(),
-          col('Fiber', fiber, fiberGoal),
-          divider(),
-          col('Calories', calories, caloriesGoal, isCalories: true),
-        ],
+    return GestureDetector(
+      onTap: () {
+        setState(() => _settingsInitialTab = 2);
+        _switchToPage(1);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          children: [
+            macroChip(
+              'Protein',
+              protein,
+              AppColors.sky,
+              proteinGoal,
+            ),
+            const SizedBox(width: 8),
+            macroChip('Fat', fat, AppColors.honey, fatGoal),
+            const SizedBox(width: 8),
+            macroChip(
+              'Fiber',
+              fiber,
+              AppColors.sage,
+              fiberGoal,
+            ),
+            const SizedBox(width: 8),
+            macroChip(
+              'Cal',
+              calories,
+              AppColors.terracotta,
+              caloriesGoal,
+              isCalories: true,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2339,6 +2368,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
                     favoritesVersion: _favoritesVersion,
                     dailyCarbGoal: dailyCarbGoal,
                     resetHour: resetHour,
+                    foodItems: foodItems,
                     onAddFood: _addSavedFood,
                     healthKitService: _healthKitService,
                     onSettingsChanged: _applySettingsResult,
