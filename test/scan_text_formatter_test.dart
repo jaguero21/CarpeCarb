@@ -87,5 +87,16 @@ void main() {
       expect(ScanTextFormatter.format(''), '');
       expect(ScanTextFormatter.format('   \n\n   '), '');
     });
+
+    test('does not rewrite "top" in prose', () {
+      expect(
+        ScanTextFormatter.format('Top with cheese'),
+        'Top with cheese',
+      );
+      expect(
+        ScanTextFormatter.format('top round steak'),
+        'top round steak',
+      );
+    });
   });
 }
