@@ -244,6 +244,14 @@ function createHandlers(deps) {
     // 10 OCR cleanups per minute per user
     await deps.checkRateLimit(uid, "cleanOcr", 10, 60);
 
+    const premium = await deps.getPremiumStatus(uid);
+    if (!premium) {
+      throw new HttpsError(
+        "permission-denied",
+        "Premium required.",
+      );
+    }
+
     const data = request.data || {};
     const text = data.text;
     if (typeof text !== "string" || text.trim().length === 0) {

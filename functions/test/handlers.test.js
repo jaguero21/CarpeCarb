@@ -402,3 +402,17 @@ test("analyzeRecipe requires authentication", async () => {
     (err) => err.code === "unauthenticated"
   );
 });
+
+test("cleanOcr rejects non-premium users", async () => {
+  const { deps } = makeDeps({
+    getPremiumStatus: async () => false,
+    cleanOcrText: async () => "cleaned",
+  });
+  await assert.rejects(
+    createHandlers(deps).cleanOcr({
+      auth: { uid: "u1" },
+      data: { text: "1 cup flor" },
+    }),
+    (err) => err.code === "permission-denied",
+  );
+});
