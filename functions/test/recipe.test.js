@@ -279,3 +279,32 @@ test("analyzeRecipe system prompt asks Perplexity to return a JSON object with t
   assert.equal(body.max_tokens, 2048);
   assert.equal(body.temperature, 0.1);
 });
+
+test("zero yield amount does not cause divide-by-zero", async () => {
+  const zeroYield = JSON.stringify({
+    name: "Test Recipe",
+    totalYield: { amount: 0, unit: "servings" },
+    perServing: {
+      carbs: null, protein: null,
+      fat: null, fiber: null, calories: null,
+    },
+    ingredients: [
+      {
+        name: "flour",
+        carbs: 50, protein: 10,
+        fat: 2, fiber: 3, calories: 260,
+      },
+    ],
+    citations: [],
+  });
+  const fetchImpl = stubFetch(recipeCompletion(zeroYield));
+  const res = await analyzeRecipe(
+    "test", "key", { fetchImpl, sleep: noSleep },
+  );
+  assert.ok(
+    Number.isFinite(res.perServing.carbs),
+    `expected finite carbs, got ${res.perServing.carbs}`,
+  );
+  // yield 0 → treated as 1, so per-serving = ingredient sum
+  assert.equal(res.perServing.carbs, 50);
+});
