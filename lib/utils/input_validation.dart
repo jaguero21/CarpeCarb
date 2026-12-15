@@ -11,12 +11,6 @@ class InputValidation {
   static final RegExp _allowed =
       RegExp(r"""^[\p{L}\p{M}\p{N} \-,.()&%'/"+]+$""", unicode: true);
 
-  /// Like [_allowed] but also permits newlines, tabs, and colons. Recipe text
-  /// (pasted from websites, OCR output, shared from apps) always contains them:
-  /// newlines for structure, colons for section labels like "Ingredients:".
-  static final RegExp _allowedRecipe =
-      RegExp(r"""^[\p{L}\p{M}\p{N} \-,.()&%'/"+\n\r\t:;!?*#@°×\[\]{}=~|\\/<>_^]+$""", unicode: true);
-
   static final RegExp _hasLetter = RegExp(r'\p{L}', unicode: true);
 
   /// Whole words or phrases only, so "prompto pasta" or "ecosystem granola"
