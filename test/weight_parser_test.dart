@@ -43,4 +43,17 @@ void main() {
     final r = parseWeight('150g chicken breast');
     expect(r!.weightString, '150 g');
   });
+
+  test('compound food names are not parsed as weights', () {
+    expect(parseWeight('1 pound cake'), isNull);
+    expect(parseWeight('2 pound cake'), isNull);
+  });
+
+  test('weight with "of" separator still parses', () {
+    final r = parseWeight('1 pound of cake');
+    expect(r, isNotNull);
+    expect(r!.value, 1);
+    expect(r.unit, 'pound');
+    expect(r.foodText, 'cake');
+  });
 }

@@ -49,6 +49,9 @@ final _weightRegex = RegExp(
   caseSensitive: false,
 );
 
+// Unit + noun combinations that are food names, not weights.
+const _compoundFoods = {'pound cake', 'gram flour'};
+
 /// Extracts a leading weight specification from [input].
 ///
 /// Returns a [ParsedWeight] when the input begins with a weight (e.g.
@@ -60,7 +63,25 @@ ParsedWeight? parseWeight(String input) {
 
   final value = double.parse(match.group(1)!);
   final unit = match.group(2)!;
-  final foodText = match.group(3)!.trim();
+  var foodText = match.group(3)!.trim();
 
-  return ParsedWeight(value: value, unit: unit, foodText: foodText);
+  // Reject compound food names like "pound cake".
+  final firstWord = foodText.split(RegExp(r'\s+')).first;
+  final compound =
+      '${unit.toLowerCase()} ${firstWord.toLowerCase()}';
+  if (_compoundFoods.contains(compound)) return null;
+
+  // Strip a leading "of " so "1 pound of cake" → "cake".
+  if (foodText.startsWith(RegExp(r'of\s+', caseSensitive: false))) {
+    foodText = foodText.replaceFirst(
+      RegExp(r'^of\s+', caseSensitive: false),
+      '',
+    );
+  }
+
+  return ParsedWeight(
+    value: value,
+    unit: unit,
+    foodText: foodText,
+  );
 }
