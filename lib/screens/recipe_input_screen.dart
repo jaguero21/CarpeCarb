@@ -159,11 +159,15 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
     final factor = _originalYield! / newAmount;
     final newBase = _originalBase!.scaled(factor);
     final result = _result!;
+    final gps = result.totalYield.gramsPerServing;
+    final scaledGps =
+        gps != null ? gps * factor : null;
     setState(() {
       _result = RecipeResult(
         name: result.name,
         totalYield: result.totalYield.copyWith(
           amount: newAmount,
+          gramsPerServing: scaledGps,
         ),
         perServing: newBase,
         ingredients: result.ingredients,
@@ -172,8 +176,7 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
       );
       _serving = ServingInfo.recipe(
         base: newBase,
-        gramsPerServing:
-            result.totalYield.gramsPerServing,
+        gramsPerServing: scaledGps,
       );
     });
   }
