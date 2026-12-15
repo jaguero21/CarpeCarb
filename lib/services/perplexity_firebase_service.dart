@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -88,11 +89,23 @@ class PerplexityFirebaseService {
       }
     } on UserFacingException {
       rethrow;
+    } on TimeoutException {
+      throw UserFacingException(
+        'Request timed out. Please try again.',
+      );
     } on SocketException {
-      throw UserFacingException('Network error. Please check your connection.');
+      throw UserFacingException(
+        'Network error. Please check your connection.',
+      );
+    } on HandshakeException {
+      throw UserFacingException(
+        'Secure connection failed. Please try again.',
+      );
     } catch (e) {
       if (kDebugMode) debugPrint('PerplexityFirebaseService error: $e');
-      throw UserFacingException('Network error. Please check your connection.');
+      throw UserFacingException(
+        'Something went wrong. Please try again.',
+      );
     }
   }
 
