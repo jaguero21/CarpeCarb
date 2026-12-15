@@ -321,23 +321,35 @@ test("weight is not passed when absent", async () => {
   assert.equal(lookupCall[2], undefined);
 });
 
-test("invalid weight is rejected with invalid-argument", async () => {
-  const { deps } = makeDeps();
+test("invalid weight is silently dropped", async () => {
+  const { deps, calls } = makeDeps();
   const { getMultipleCarbCounts } = createHandlers(deps);
 
-  await assert.rejects(
-    getMultipleCarbCounts({ auth, data: { input: "chicken", weight: "not a weight" } }),
-    (err) => err.code === "invalid-argument"
+  await getMultipleCarbCounts({
+    auth,
+    data: { input: "chicken", weight: "not a weight" },
+  });
+  // Lookup was called with weight undefined
+  assert.equal(
+    calls.find((c) => c[0] === "lookup")[2],
+    undefined,
   );
 });
 
-test("weight over 20 chars is rejected", async () => {
-  const { deps } = makeDeps();
+test("weight over 20 chars is silently dropped", async () => {
+  const { deps, calls } = makeDeps();
   const { getMultipleCarbCounts } = createHandlers(deps);
 
-  await assert.rejects(
-    getMultipleCarbCounts({ auth, data: { input: "chicken", weight: "123456789012345678901 g" } }),
-    (err) => err.code === "invalid-argument"
+  await getMultipleCarbCounts({
+    auth,
+    data: {
+      input: "chicken",
+      weight: "123456789012345678901 g",
+    },
+  });
+  assert.equal(
+    calls.find((c) => c[0] === "lookup")[2],
+    undefined,
   );
 });
 
