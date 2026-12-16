@@ -117,6 +117,7 @@ class _OnboardingScreenState
     extends State<OnboardingScreen> {
   final _controller = PageController();
   int _currentPage = 0;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -137,6 +138,12 @@ class _OnboardingScreenState
     if (_currentPage < _lastPage) {
       _goToPage(_currentPage + 1);
     }
+  }
+
+  void _complete() {
+    if (_busy) return;
+    _busy = true;
+    widget.onComplete();
   }
 
   Future<void> _acceptDisclaimer() async {
@@ -272,11 +279,17 @@ class _OnboardingScreenState
       );
     }
 
-    // Last page: Get Started.
+    // Last page: Get Started + Enable Notifications.
     if (_currentPage == _lastPage) {
-      return _primaryButton(
-        'Get Started',
-        widget.onComplete,
+      return Column(
+        children: [
+          _primaryButton(
+            'Get Started',
+            _busy ? null : _complete,
+          ),
+          const SizedBox(height: 8),
+          _permissionButton(advance: false),
+        ],
       );
     }
 
@@ -307,7 +320,7 @@ class _OnboardingScreenState
 
   Widget _primaryButton(
     String label,
-    VoidCallback onPressed,
+    VoidCallback? onPressed,
   ) {
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -367,7 +380,11 @@ class _OnboardingScreenState
     }
   }
 
-  Future<void> _requestPermission() async {
+  Future<void> _requestPermission({
+    bool advance = true,
+  }) async {
+    if (_busy) return;
+    _busy = true;
     final fn = switch (_currentPage) {
       2 => widget.requestHealthKit ??
           HealthKitService().requestAuthorization,
@@ -381,13 +398,14 @@ class _OnboardingScreenState
       try {
         await fn();
       } catch (_) {
-        // Permission denied or unavailable — continue.
+        // Permission denied or unavailable.
       }
     }
-    _next();
+    _busy = false;
+    if (advance) _next();
   }
 
-  Widget _permissionButton() {
+  Widget _permissionButton({bool advance = true}) {
     final labels = {
       2: 'Enable HealthKit',
       3: 'Enable Camera',
@@ -403,7 +421,8 @@ class _OnboardingScreenState
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton(
-          onPressed: _requestPermission,
+          onPressed: () =>
+              _requestPermission(advance: advance),
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(
               vertical: 14,

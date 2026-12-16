@@ -404,6 +404,86 @@ void main() {
       },
     );
 
+    // Fix: notifications button must appear on the
+    // last page alongside Get Started.
+    testWidgets(
+      'last page shows Enable Notifications button',
+      (tester) async {
+        var notifCalled = false;
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            requestNotifications: () async {
+              notifCalled = true;
+              return true;
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 5);
+
+        expect(
+          find.text('Enable Notifications'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Get Started'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.text('Enable Notifications'),
+        );
+        await tester.pumpAndSettle();
+        expect(notifCalled, isTrue);
+        // Should still be on last page after
+        // tapping notifications (not advance past).
+        expect(
+          find.text('Stay on Track'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    // Fix: double-tap on permission button must not
+    // skip a page.
+    testWidgets(
+      'double-tap on permission button does not '
+      'skip a page',
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            requestHealthKit: () async {
+              // Simulate a slow permission dialog.
+              await Future<void>.delayed(
+                const Duration(milliseconds: 100),
+              );
+              return true;
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 2);
+
+        // Tap twice quickly.
+        await tester.tap(
+          find.text('Enable HealthKit'),
+        );
+        await tester.tap(
+          find.text('Enable HealthKit'),
+        );
+        await tester.pumpAndSettle();
+
+        // Should land on page 4 (Recipe Scanner),
+        // not skip to page 5 (Siri).
+        expect(
+          find.text('Recipe Scanner'),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets(
       'Skip does not call permission functions',
       (tester) async {
