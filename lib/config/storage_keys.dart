@@ -62,8 +62,11 @@ class StorageKeys {
   // When the user last changed goals or the reset hour on this device.
   static const String settingsUpdatedAt = 'settings_updated_at';
 
-  // Disclaimer
-  static const String disclaimerAccepted = 'disclaimer_accepted';
+  // Disclaimer & onboarding
+  static const String disclaimerAccepted =
+      'disclaimer_accepted';
+  static const String onboardingComplete =
+      'onboarding_complete';
 
   // Daily AI lookup quota, cached from the server's `quota` response
   // (free users: 4/day, enforced by getMultipleCarbCounts)
