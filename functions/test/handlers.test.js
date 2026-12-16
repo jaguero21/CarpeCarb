@@ -428,3 +428,15 @@ test("cleanOcr rejects non-premium users", async () => {
     (err) => err.code === "permission-denied",
   );
 });
+
+test("cleanOcr returns cleaned text for premium users", async () => {
+  const { deps } = makeDeps({
+    getPremiumStatus: async () => true,
+    cleanOcrText: async (t) => "cleaned: " + t,
+  });
+  const result = await createHandlers(deps).cleanOcr({
+    auth: { uid: "u1" },
+    data: { text: "1 cup flor" },
+  });
+  assert.deepStrictEqual(result, { text: "cleaned: 1 cup flor" });
+});

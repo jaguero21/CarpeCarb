@@ -63,6 +63,7 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
   // Originals for yield recomputation (avoid rounding drift).
   Nutrients? _originalBase;
   double? _originalYield;
+  double? _originalGps;
 
   RecipeService get _service => widget.recipeService ?? RecipeService();
   Future<String?> Function() get _scan =>
@@ -159,9 +160,8 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
     final factor = _originalYield! / newAmount;
     final newBase = _originalBase!.scaled(factor);
     final result = _result!;
-    final gps = result.totalYield.gramsPerServing;
     final scaledGps =
-        gps != null ? gps * factor : null;
+        _originalGps != null ? _originalGps! * factor : null;
     setState(() {
       _result = RecipeResult(
         name: result.name,
@@ -211,6 +211,7 @@ class _RecipeInputScreenState extends State<RecipeInputScreen> {
         _serving = serving;
         _originalBase = result.perServing;
         _originalYield = result.totalYield.amount;
+        _originalGps = result.totalYield.gramsPerServing;
         _phase = _RecipeScreenState.result;
       });
       // Apply server quota if available.
