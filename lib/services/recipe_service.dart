@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,16 +27,19 @@ class RecipeYield {
   final String unit;
   final double? gramsPerServing;
 
+  static const _sentinel = Object();
+
   RecipeYield copyWith({
     double? amount,
     String? unit,
-    double? gramsPerServing,
+    Object? gramsPerServing = _sentinel,
   }) =>
       RecipeYield(
         amount: amount ?? this.amount,
         unit: unit ?? this.unit,
-        gramsPerServing:
-            gramsPerServing ?? this.gramsPerServing,
+        gramsPerServing: gramsPerServing == _sentinel
+            ? this.gramsPerServing
+            : (gramsPerServing as num?)?.toDouble(),
       );
 
   static RecipeYield fromJson(Object? json) {
@@ -249,11 +253,23 @@ class RecipeService {
       }
     } on UserFacingException {
       rethrow;
+    } on TimeoutException {
+      throw const UserFacingException(
+        'Request timed out. Please try again.',
+      );
     } on SocketException {
-      throw const UserFacingException('Network error. Please check your connection.');
+      throw const UserFacingException(
+        'Network error. Please check your connection.',
+      );
+    } on HandshakeException {
+      throw const UserFacingException(
+        'Secure connection failed. Please try again.',
+      );
     } catch (e) {
       if (kDebugMode) debugPrint('RecipeService error: $e');
-      throw const UserFacingException('Network error. Please check your connection.');
+      throw const UserFacingException(
+        'Something went wrong. Please try again.',
+      );
     }
   }
 
