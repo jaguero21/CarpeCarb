@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_colors.dart';
 import '../config/storage_keys.dart';
+import '../services/health_kit_service.dart';
 import '../widgets/glass_container.dart';
 
 /// Data for one onboarding page.
@@ -344,11 +346,37 @@ class _OnboardingScreenState
     );
   }
 
+  static Future<bool> _defaultRequestCamera() async {
+    try {
+      final r = await const MethodChannel(
+        'com.carpecarb/scanner',
+      ).invokeMethod<bool>('requestCameraPermission');
+      return r ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool>
+      _defaultRequestNotifications() async {
+    try {
+      final r = await const MethodChannel(
+        'com.carpecarb/notifications',
+      ).invokeMethod<bool>('requestPermission');
+      return r ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _requestPermission() async {
     final fn = switch (_currentPage) {
-      2 => widget.requestHealthKit,
-      3 => widget.requestCamera,
-      5 => widget.requestNotifications,
+      2 => widget.requestHealthKit ??
+          HealthKitService().requestAuthorization,
+      3 => widget.requestCamera ??
+          _defaultRequestCamera,
+      5 => widget.requestNotifications ??
+          _defaultRequestNotifications,
       _ => null,
     };
     if (fn != null) {

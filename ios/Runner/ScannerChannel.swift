@@ -1,4 +1,5 @@
 @preconcurrency import Flutter
+import AVFoundation
 import VisionKit
 import Vision
 import os.log
@@ -36,6 +37,10 @@ class ScannerChannel: NSObject, VNDocumentCameraViewControllerDelegate {
         switch method {
         case "scanDocument":
             handleScanDocument(result: result)
+        case "requestCameraPermission":
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                Task { @MainActor in result(granted) }
+            }
         default:
             logger.warning("Unknown method called: '\(method)'")
             result(FlutterMethodNotImplemented)
