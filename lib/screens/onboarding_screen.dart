@@ -117,7 +117,6 @@ class _OnboardingScreenState
     extends State<OnboardingScreen> {
   final _controller = PageController();
   int _currentPage = 0;
-  bool _disclaimerAccepted = false;
 
   @override
   void dispose() {
@@ -147,7 +146,6 @@ class _OnboardingScreenState
       StorageKeys.disclaimerAccepted,
       true,
     );
-    _disclaimerAccepted = true;
     _next();
   }
 

@@ -79,4 +79,28 @@ void main() {
       );
     },
   );
+
+  // Review Focus #5: interrupted onboarding.
+  // If only disclaimerAccepted is set (user agreed
+  // on page 2 but killed app before finishing),
+  // the gate treats this as an existing user and
+  // skips onboarding for backward compatibility.
+  testWidgets(
+    'interrupted onboarding with only '
+    'disclaimerAccepted skips onboarding',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(
+        <String, Object>{
+          'disclaimer_accepted': true,
+        },
+      );
+      await tester.pumpWidget(const CarbTrackerApp());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byType(OnboardingScreen),
+        findsNothing,
+      );
+    },
+  );
 }

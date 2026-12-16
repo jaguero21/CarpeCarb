@@ -198,6 +198,31 @@ void main() {
     );
   });
 
+  // Review Focus #2: disclaimer page cannot be
+  // skipped — no Next or Skip button on page 2.
+  testWidgets(
+    'page 2 has no Next or Skip button to bypass '
+    'I Agree',
+    (tester) async {
+      await tester.pumpWidget(
+        _harness(onComplete: () {}),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      // On the disclaimer page now.
+      expect(
+        find.text('AI-Powered Lookup'),
+        findsOneWidget,
+      );
+      expect(find.text('I Agree'), findsOneWidget);
+      expect(find.text('Next'), findsNothing);
+      expect(find.text('Skip'), findsNothing);
+    },
+  );
+
   group('permissions', () {
     testWidgets(
       'Enable HealthKit calls injected function '
@@ -270,6 +295,112 @@ void main() {
           find.text('Stay on Track'),
           findsOneWidget,
         );
+      },
+    );
+
+    // Review Focus #3: permission denial still
+    // advances to the next page.
+    testWidgets(
+      'denied HealthKit permission still advances',
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            requestHealthKit: () async => false,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 2);
+
+        await tester.tap(
+          find.text('Enable HealthKit'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Recipe Scanner'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    // Review Focus #3: permission that throws still
+    // advances.
+    testWidgets(
+      'throwing permission function still advances',
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            requestHealthKit: () async =>
+                throw Exception('denied'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 2);
+
+        await tester.tap(
+          find.text('Enable HealthKit'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Recipe Scanner'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    // Review Focus #4: non-iOS platform — all
+    // permission functions return false, all pages
+    // are still navigable.
+    testWidgets(
+      'all permissions denied still completes '
+      'onboarding',
+      (tester) async {
+        var completed = false;
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () => completed = true,
+            requestHealthKit: () async => false,
+            requestCamera: () async => false,
+            requestNotifications: () async => false,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Page 1 → 2.
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+
+        // Page 2 → 3 (I Agree).
+        await tester.tap(find.text('I Agree'));
+        await tester.pumpAndSettle();
+
+        // Page 3: tap Enable HealthKit (denied).
+        await tester.tap(
+          find.text('Enable HealthKit'),
+        );
+        await tester.pumpAndSettle();
+
+        // Page 4: tap Enable Camera (denied).
+        await tester.tap(
+          find.text('Enable Camera'),
+        );
+        await tester.pumpAndSettle();
+
+        // Page 5: tap Enable Siri (no-op).
+        await tester.tap(find.text('Enable Siri'));
+        await tester.pumpAndSettle();
+
+        // Page 6: Get Started.
+        expect(
+          find.text('Stay on Track'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Get Started'));
+        await tester.pumpAndSettle();
+        expect(completed, isTrue);
       },
     );
 
