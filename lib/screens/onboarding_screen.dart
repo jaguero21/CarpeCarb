@@ -344,8 +344,23 @@ class _OnboardingScreenState
     );
   }
 
-  /// Placeholder permission button — Task 3 wires real
-  /// permission calls.
+  Future<void> _requestPermission() async {
+    final fn = switch (_currentPage) {
+      2 => widget.requestHealthKit,
+      3 => widget.requestCamera,
+      5 => widget.requestNotifications,
+      _ => null,
+    };
+    if (fn != null) {
+      try {
+        await fn();
+      } catch (_) {
+        // Permission denied or unavailable — continue.
+      }
+    }
+    _next();
+  }
+
   Widget _permissionButton() {
     final labels = {
       2: 'Enable HealthKit',
@@ -362,7 +377,7 @@ class _OnboardingScreenState
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton(
-          onPressed: _next,
+          onPressed: _requestPermission,
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(
               vertical: 14,

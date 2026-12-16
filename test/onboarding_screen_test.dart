@@ -3,10 +3,40 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget _harness({required VoidCallback onComplete}) {
+Widget _harness({
+  required VoidCallback onComplete,
+  Future<bool> Function()? requestHealthKit,
+  Future<bool> Function()? requestCamera,
+  Future<bool> Function()? requestNotifications,
+}) {
   return MaterialApp(
-    home: OnboardingScreen(onComplete: onComplete),
+    home: OnboardingScreen(
+      onComplete: onComplete,
+      requestHealthKit: requestHealthKit,
+      requestCamera: requestCamera,
+      requestNotifications: requestNotifications,
+    ),
   );
+}
+
+/// Navigate from page 1 past the disclaimer to the
+/// given 0-indexed page.
+Future<void> _goToPage(
+  WidgetTester tester,
+  int page,
+) async {
+  if (page >= 1) {
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+  }
+  if (page >= 2) {
+    await tester.tap(find.text('I Agree'));
+    await tester.pumpAndSettle();
+  }
+  for (var i = 3; i <= page; i++) {
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -61,7 +91,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Advance to page 2.
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
@@ -106,18 +135,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Page 1 → 2.
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-        // Page 2 → 3 (I Agree).
-        await tester.tap(find.text('I Agree'));
-        await tester.pumpAndSettle();
+        await _goToPage(tester, 2);
         expect(
           find.text('Apple Health'),
           findsOneWidget,
         );
 
-        // Page 3 → 4 (Skip).
         await tester.tap(find.text('Skip'));
         await tester.pumpAndSettle();
         expect(
@@ -125,12 +148,10 @@ void main() {
           findsOneWidget,
         );
 
-        // Page 4 → 5 (Skip).
         await tester.tap(find.text('Skip'));
         await tester.pumpAndSettle();
         expect(find.text('Siri'), findsOneWidget);
 
-        // Page 5 → 6 (Skip).
         await tester.tap(find.text('Skip'));
         await tester.pumpAndSettle();
         expect(
@@ -141,25 +162,17 @@ void main() {
     );
 
     testWidgets(
-      'page 6 shows Get Started that calls onComplete',
+      'last page shows Get Started that calls '
+      'onComplete',
       (tester) async {
         var completed = false;
         await tester.pumpWidget(
-          _harness(onComplete: () => completed = true),
+          _harness(
+            onComplete: () => completed = true,
+          ),
         );
         await tester.pumpAndSettle();
-
-        // Navigate to page 6.
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('I Agree'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Skip'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Skip'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Skip'));
-        await tester.pumpAndSettle();
+        await _goToPage(tester, 5);
 
         expect(
           find.text('Get Started'),
@@ -179,9 +192,117 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 6 dot indicators.
         final dots = find.byType(AnimatedContainer);
         expect(dots, findsNWidgets(6));
+      },
+    );
+  });
+
+  group('permissions', () {
+    testWidgets(
+      'Enable HealthKit calls injected function '
+      'and advances',
+      (tester) async {
+        var called = false;
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            requestHealthKit: () async {
+              called = true;
+              return true;
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 2);
+
+        await tester.tap(
+          find.text('Enable HealthKit'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(called, isTrue);
+        expect(
+          find.text('Recipe Scanner'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Enable Camera calls injected function '
+      'and advances',
+      (tester) async {
+        var called = false;
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            requestCamera: () async {
+              called = true;
+              return true;
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 3);
+
+        await tester.tap(find.text('Enable Camera'));
+        await tester.pumpAndSettle();
+
+        expect(called, isTrue);
+        expect(find.text('Siri'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Enable Siri advances without a permission call',
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(onComplete: () {}),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 4);
+
+        await tester.tap(find.text('Enable Siri'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Stay on Track'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Skip does not call permission functions',
+      (tester) async {
+        var healthCalled = false;
+        var cameraCalled = false;
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            requestHealthKit: () async {
+              healthCalled = true;
+              return true;
+            },
+            requestCamera: () async {
+              cameraCalled = true;
+              return true;
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _goToPage(tester, 2);
+
+        // Skip HealthKit page.
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
+        expect(healthCalled, isFalse);
+
+        // Skip Camera page.
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
+        expect(cameraCalled, isFalse);
       },
     );
   });
