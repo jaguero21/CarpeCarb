@@ -49,11 +49,17 @@ function createHandlers(deps) {
     // prefix (e.g. "150g chicken breast"). Validated here before forwarding.
     let weight = undefined;
     if (data.weight !== undefined && data.weight !== null) {
-      if (typeof data.weight !== "string" || data.weight.length > 20 ||
-          !/^\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?|lbs?|pounds?|kg)$/.test(data.weight)) {
-        throw new HttpsError("invalid-argument", "weight must be a short weight string like '150 g'.");
+      if (typeof data.weight !== "string" ||
+          data.weight.length > 20 ||
+          !/^\d+(?:\.\d+)?\s*(?:g|grams?|oz|ounces?|lbs?|pounds?|kg)$/
+            .test(data.weight)) {
+        console.warn(
+          `[getCarbCounts] dropping invalid weight` +
+          ` for ${uid}: ${data.weight}`,
+        );
+      } else {
+        weight = data.weight;
       }
-      weight = data.weight;
     }
 
     // Fail closed: if premium status or the quota can't be checked, don't
@@ -243,6 +249,14 @@ function createHandlers(deps) {
 
     // 10 OCR cleanups per minute per user
     await deps.checkRateLimit(uid, "cleanOcr", 10, 60);
+
+    const premium = await deps.getPremiumStatus(uid);
+    if (!premium) {
+      throw new HttpsError(
+        "permission-denied",
+        "Premium required.",
+      );
+    }
 
     const data = request.data || {};
     const text = data.text;

@@ -185,7 +185,7 @@ async function analyzeRecipe(sanitized, apiKey, { fetchImpl = fetch, sleep = (ms
       }
 
       const totalYield = parsed.totalYield || {};
-      const yieldAmount = parseNum(totalYield.amount) ?? 1;
+      const yieldAmount = parseNum(totalYield.amount) || 1;
       const gramsPerServing = parseNum(totalYield.gramsPerServing);
 
       const ingredients = Array.isArray(parsed.ingredients)

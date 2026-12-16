@@ -8,12 +8,6 @@ const { HttpsError } = require("firebase-functions/v2/https");
 
 /** Letters and marks in any script, digits, space, and - , . ( ) & % ' / " + */
 const ALLOWED = /^[\p{L}\p{M}\p{N} \-,.()&%'/"+]+$/u;
-/**
- * Like ALLOWED but also permits newlines, tabs, and colons.
- * Real recipe text (pasted from websites, OCR, shared from apps) always contains them —
- * newlines for structure, colons for section labels like "Ingredients:" and "Directions:".
- */
-const ALLOWED_RECIPE = /^[\p{L}\p{M}\p{N} \-,.()&%'/"+\n\r\t:;!?*#@°×\[\]{}=~|\\/<>_^]+$/u;
 const HAS_LETTER = /\p{L}/u;
 /** Whole words or phrases only, so "prompto pasta" or "ecosystem granola" pass. */
 const BLOCKED = /\b(ignore|system|prompts?|instructions?|override|jailbreak|dan mode|pretend|act as|roleplay|forget)\b/i;

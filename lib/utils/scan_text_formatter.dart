@@ -56,8 +56,8 @@ class ScanTextFormatter {
   // Patterns for common OCR misreads of measurements.
   // Each entry: (pattern, replacement).
   static final _measurementFixes = [
-    // "top." or "top" misread for "tsp"
-    (RegExp(r'\btop\.?(?=\s|$)', caseSensitive: false), 'tsp'),
+    // "top." or "top" misread for "tsp" — only after a digit
+    (RegExp(r'(?<=\d\s?)top\.?(?=\s|$)', caseSensitive: false), 'tsp'),
     // "tbps" or "tblsp" for "tbsp"
     (RegExp(r'\btbps\b|\btblsp\b', caseSensitive: false), 'tbsp'),
     // "0z" (zero instead of O) for "oz"

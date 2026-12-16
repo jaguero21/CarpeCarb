@@ -293,6 +293,7 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   int _loadSavedDataToken = 0;
   int _importSiriItemsToken = 0;
   bool _healthKitSyncError = false;
+  bool _checkingSharedRecipe = false;
   _CloudSyncState _cloudSyncState = _CloudSyncState.idle;
 
   @override
@@ -580,28 +581,39 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
   /// extension.  If present, clears the slot and pushes [RecipeInputScreen]
   /// pre-filled with the text so the user can analyse the shared recipe.
   Future<void> _checkSharedRecipeText() async {
-    if (!mounted) return;
-    final text =
-        await HomeWidget.getWidgetData<String>(StorageKeys.sharedRecipeText);
-    if (text == null || text.isEmpty) return;
-    // Clear immediately so a second resume doesn't re-open the same recipe.
-    // Use empty string instead of null — NSUserDefaults rejects nil values.
-    await HomeWidget.saveWidgetData<String>(
-        StorageKeys.sharedRecipeText, '');
-    if (!mounted) return;
-    // Dismiss the keyboard before navigating so the TextInput system doesn't
-    // collide with RecipeInputScreen's text field.
-    FocusManager.instance.primaryFocus?.unfocus();
-    final item = await Navigator.of(context).push<FoodItem?>(
-      MaterialPageRoute(
-        builder: (_) => RecipeInputScreen(
-          initialText: text,
-          premiumService: _premiumService,
+    if (!mounted || _checkingSharedRecipe) return;
+    _checkingSharedRecipe = true;
+    try {
+      final text = await HomeWidget.getWidgetData<String>(
+        StorageKeys.sharedRecipeText,
+      );
+      if (text == null || text.isEmpty) return;
+      // Clear immediately so a second resume doesn't
+      // re-open the same recipe. Use empty string instead
+      // of null — NSUserDefaults rejects nil values.
+      await HomeWidget.saveWidgetData<String>(
+        StorageKeys.sharedRecipeText,
+        '',
+      );
+      if (!mounted) return;
+      // Dismiss the keyboard before navigating so the
+      // TextInput system doesn't collide with
+      // RecipeInputScreen's text field.
+      FocusManager.instance.primaryFocus?.unfocus();
+      final item =
+          await Navigator.of(context).push<FoodItem?>(
+        MaterialPageRoute(
+          builder: (_) => RecipeInputScreen(
+            initialText: text,
+            premiumService: _premiumService,
+          ),
         ),
-      ),
-    );
-    if (!mounted || item == null) return;
-    _addRecipeResult(item);
+      );
+      if (!mounted || item == null) return;
+      _addRecipeResult(item);
+    } finally {
+      _checkingSharedRecipe = false;
+    }
   }
 
   /// Inserts a food item returned by [RecipeInputScreen] into the food list,

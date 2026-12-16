@@ -72,6 +72,21 @@ void main() {
         throwsA(isA<Exception>()),
       );
     });
+
+    test('copyWith updates gramsPerServing', () {
+      const y = RecipeYield(
+        amount: 8,
+        unit: 'servings',
+        gramsPerServing: 200,
+      );
+      final scaled = y.copyWith(
+        amount: 4,
+        gramsPerServing: 400,
+      );
+      expect(scaled.gramsPerServing, 400);
+      expect(scaled.amount, 4);
+      expect(scaled.unit, 'servings');
+    });
   });
 
   group('RecipeIngredient.fromJson', () {

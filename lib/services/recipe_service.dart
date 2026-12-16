@@ -26,11 +26,16 @@ class RecipeYield {
   final String unit;
   final double? gramsPerServing;
 
-  RecipeYield copyWith({double? amount, String? unit}) =>
+  RecipeYield copyWith({
+    double? amount,
+    String? unit,
+    double? gramsPerServing,
+  }) =>
       RecipeYield(
         amount: amount ?? this.amount,
         unit: unit ?? this.unit,
-        gramsPerServing: gramsPerServing,
+        gramsPerServing:
+            gramsPerServing ?? this.gramsPerServing,
       );
 
   static RecipeYield fromJson(Object? json) {
