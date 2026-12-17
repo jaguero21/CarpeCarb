@@ -1,11 +1,12 @@
 import 'package:carb_tracker/main.dart';
-import 'package:flutter/material.dart';
+import 'package:carb_tracker/screens/onboarding_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The AI-disclosure and health-disclaimer dialog is
-/// shown before onboarding on first launch.
+/// The AI-disclosure and health-disclaimer is on the
+/// last page of onboarding. "I Agree" sets
+/// disclaimerAccepted; "Not Now" skips it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -25,7 +26,7 @@ void main() {
   });
 
   testWidgets(
-    'first launch shows disclaimer dialog',
+    'first launch shows onboarding with agreement',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{},
@@ -34,22 +35,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(AlertDialog),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Before You Start'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('I Agree'),
+        find.byType(OnboardingScreen),
         findsOneWidget,
       );
     },
   );
 
   testWidgets(
-    'once agreed, disclaimer is not shown again',
+    'once agreed, onboarding is not shown again',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{
@@ -60,14 +53,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(AlertDialog),
+        find.byType(OnboardingScreen),
         findsNothing,
       );
     },
   );
 
   testWidgets(
-    'Not Now dismisses disclaimer without setting '
+    'Not Now dismisses onboarding without setting '
     'disclaimerAccepted',
     (tester) async {
       SharedPreferences.setMockInitialValues(
@@ -76,13 +69,19 @@ void main() {
       await tester.pumpWidget(const CarbTrackerApp());
       await tester.pumpAndSettle();
 
+      // Navigate to agreement page.
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
       // Tap Not Now.
       await tester.tap(find.text('Not Now'));
       await tester.pumpAndSettle();
 
-      // Dialog is gone.
+      // Onboarding is gone.
       expect(
-        find.byType(AlertDialog),
+        find.byType(OnboardingScreen),
         findsNothing,
       );
 
@@ -92,6 +91,12 @@ void main() {
       expect(
         prefs.getBool('disclaimer_accepted'),
         isNull,
+      );
+
+      // But onboardingComplete was set.
+      expect(
+        prefs.getBool('onboarding_complete'),
+        isTrue,
       );
     },
   );

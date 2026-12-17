@@ -344,44 +344,50 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     final disclaimerDone =
         prefs.getBool(StorageKeys.disclaimerAccepted) ==
             true;
-
-    // Show the disclaimer dialog if the user has not
-    // yet agreed.
-    if (!disclaimerDone) {
-      if (!mounted) return;
-      await _showDisclaimer(prefs);
-    }
-
-    // Re-read after the dialog — the user may have
-    // tapped "Not Now" without accepting.
-    final accepted =
-        prefs.getBool(StorageKeys.disclaimerAccepted) ==
-            true;
-
-    // Show onboarding if not completed and the user
-    // accepted the disclaimer. Existing users who
-    // already had disclaimerAccepted skip this.
     final onboardingDone =
         prefs.getBool(StorageKeys.onboardingComplete) ==
             true;
-    if (!onboardingDone && accepted && !disclaimerDone) {
-      if (!mounted) return;
-      await showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: Colors.black,
-        pageBuilder: (_, __, ___) => OnboardingScreen(
-          onComplete: () async {
-            await prefs.setBool(
-              StorageKeys.onboardingComplete,
-              true,
-            );
-            if (!context.mounted) return;
-            Navigator.pop(context);
-          },
-        ),
-      );
+
+    // Existing users who already accepted the
+    // disclaimer skip onboarding entirely.
+    if (disclaimerDone || onboardingDone) {
+      if (mounted) {
+        _foodFocusNode.requestFocus();
+        if (Platform.isIOS) {
+          _healthKitService.requestAuthorization();
+        }
+      }
+      return;
     }
+
+    if (!mounted) return;
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black,
+      pageBuilder: (_, __, ___) => OnboardingScreen(
+        onComplete: () async {
+          await prefs.setBool(
+            StorageKeys.disclaimerAccepted,
+            true,
+          );
+          await prefs.setBool(
+            StorageKeys.onboardingComplete,
+            true,
+          );
+          if (!context.mounted) return;
+          Navigator.pop(context);
+        },
+        onDecline: () async {
+          await prefs.setBool(
+            StorageKeys.onboardingComplete,
+            true,
+          );
+          if (!context.mounted) return;
+          Navigator.pop(context);
+        },
+      ),
+    );
 
     if (mounted) {
       _foodFocusNode.requestFocus();
@@ -389,128 +395,6 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
         _healthKitService.requestAuthorization();
       }
     }
-  }
-
-  Future<void> _showDisclaimer(
-    SharedPreferences prefs,
-  ) async {
-    final colorScheme =
-        Theme.of(context).colorScheme;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor:
-          Colors.black.withValues(alpha: 0.4),
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: colorScheme.surface
-              .withValues(alpha: 0.97),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          scrollable: true,
-          title: Row(
-            children: [
-              Icon(
-                Icons.info_outline,
-                color: AppColors.honey,
-                size: 22,
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'Before You Start',
-                  style: TextStyle(fontSize: 18),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'CarpeCarb provides general nutrition '
-            'information for reference purposes '
-            'only.\n\n'
-            'The carbohydrate and nutrition data '
-            'shown in this app is not medical advice '
-            'and should not be used to make medical '
-            'or dietary decisions.\n\n'
-            'To look up nutrition, CarpeCarb sends '
-            'the food you type to Perplexity, a '
-            'third-party AI service. Only the food '
-            'description is sent \u2014 never your '
-            'name, your contact details, or your '
-            'Apple Health data.\n\n'
-            'Always consult a qualified healthcare '
-            'professional before making changes to '
-            'your diet, especially if you have '
-            'diabetes, a metabolic condition, or any '
-            'other health concern.',
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.55,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          actions: [
-            SizedBox(
-              width: double.infinity,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius:
-                      BorderRadius.circular(14),
-                ),
-                child: TextButton(
-                  onPressed: () async {
-                    await prefs.setBool(
-                      StorageKeys.disclaimerAccepted,
-                      true,
-                    );
-                    if (context.mounted) {
-                      Navigator.pop(context);
-                    }
-                  },
-                  style: TextButton.styleFrom(
-                    padding:
-                        const EdgeInsets.symmetric(
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'I Agree',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Center(
-              child: TextButton(
-                onPressed: () =>
-                    Navigator.pop(context),
-                child: Text(
-                  'Not Now',
-                  style: TextStyle(
-                    color: colorScheme
-                        .onSurfaceVariant,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          actionsPadding:
-              const EdgeInsets.fromLTRB(20, 4, 20, 20),
-        );
-      },
-    );
   }
 
   Future<void> _initCloudSync() async {
@@ -3085,3 +2969,4 @@ class _MacroTile {
   final String unit;
   const _MacroTile(this.label, this.value, this.unit);
 }
+

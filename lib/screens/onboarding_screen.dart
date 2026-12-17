@@ -7,14 +7,14 @@ import '../widgets/glass_container.dart';
 /// Data for one onboarding page.
 class _PageData {
   const _PageData({
-    required this.icon,
-    required this.iconColor,
     required this.title,
     required this.description,
+    this.icon,
+    this.iconColor,
   });
 
-  final IconData icon;
-  final Color iconColor;
+  final IconData? icon;
+  final Color? iconColor;
   final String title;
   final String description;
 }
@@ -26,7 +26,7 @@ const _pages = <_PageData>[
     title: 'Welcome to CarpeCarb',
     description:
         'Track your daily carb intake effortlessly. '
-        'Just describe what you ate in plain English '
+        'Just describe what you eat in plain English '
         'and get instant nutrition info.',
   ),
   _PageData(
@@ -38,23 +38,56 @@ const _pages = <_PageData>[
         'see your nutrition data alongside your other '
         'health metrics.',
   ),
+  _PageData(
+    title: 'Before You Start',
+    description:
+        'CarpeCarb provides general nutrition '
+        'information for reference purposes only.'
+        '\n\n'
+        'The carbohydrate and nutrition data shown '
+        'in this app is not medical advice and '
+        'should not be used to make medical or '
+        'dietary decisions.'
+        '\n\n'
+        'To look up nutrition, CarpeCarb sends the '
+        'food you type to Perplexity, a third-party '
+        'AI service. Only the food description is '
+        'sent \u2014 never your name, your contact '
+        'details, or your Apple Health data.'
+        '\n\n'
+        'Always consult a qualified healthcare '
+        'professional before making changes to your '
+        'diet, especially if you have diabetes, a '
+        'metabolic condition, or any other health '
+        'concern.',
+  ),
 ];
 
 /// Index of the last page.
-const _lastPage = 1;
+const _lastPage = 2;
+
+/// Index of the user agreement page.
+const _agreementPage = 2;
 
 /// Onboarding tutorial shown on first install.
 ///
-/// Walks the user through app features and collects
-/// permissions inline. Calls [onComplete] when finished.
+/// Walks the user through app features, collects
+/// HealthKit permission, and presents the user
+/// agreement. Calls [onComplete] when the user taps
+/// "I Agree", and [onDecline] on "Not Now".
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
     required this.onComplete,
+    this.onDecline,
     this.requestHealthKit,
   });
 
   final VoidCallback onComplete;
+
+  /// Called when the user taps "Not Now" on the
+  /// agreement page.
+  final VoidCallback? onDecline;
 
   /// Injectable permission function for testing.
   final Future<bool> Function()? requestHealthKit;
@@ -95,6 +128,12 @@ class _OnboardingScreenState
     if (_busy) return;
     _busy = true;
     widget.onComplete();
+  }
+
+  void _decline() {
+    if (_busy) return;
+    _busy = true;
+    (widget.onDecline ?? widget.onComplete)();
   }
 
   @override
@@ -143,19 +182,22 @@ class _OnboardingScreenState
     Color textColor,
     Color mutedColor,
   ) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(
         horizontal: 32,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            data.icon,
-            size: 72,
-            color: data.iconColor,
-          ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 48),
+          if (data.icon != null)
+            Icon(
+              data.icon,
+              size: 72,
+              color: data.iconColor,
+            ),
+          if (data.icon != null)
+            const SizedBox(height: 32),
           GlassContainer(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -182,6 +224,7 @@ class _OnboardingScreenState
               ],
             ),
           ),
+          const SizedBox(height: 48),
         ],
       ),
     );
@@ -216,16 +259,45 @@ class _OnboardingScreenState
   }
 
   Widget _buildButtons(Color textColor) {
-    // Last page: Get Started + Enable HealthKit.
-    if (_currentPage == _lastPage) {
+    // Agreement page: I Agree + Not Now.
+    if (_currentPage == _agreementPage) {
       return Column(
         children: [
           _primaryButton(
-            'Get Started',
+            'I Agree',
             _busy ? null : _complete,
           ),
           const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy ? null : _decline,
+            child: Text(
+              'Not Now',
+              style: TextStyle(
+                color: textColor,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // HealthKit page: Enable HealthKit + Skip.
+    if (_currentPage == 1) {
+      return Column(
+        children: [
           _permissionButton(),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _next,
+            child: Text(
+              'Skip',
+              style: TextStyle(
+                color: textColor,
+                fontSize: 15,
+              ),
+            ),
+          ),
         ],
       );
     }
@@ -284,6 +356,7 @@ class _OnboardingScreenState
       // Permission denied or unavailable.
     }
     _busy = false;
+    _next();
   }
 
   Widget _permissionButton() {

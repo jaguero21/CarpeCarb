@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 Widget _harness({
   required VoidCallback onComplete,
+  VoidCallback? onDecline,
   Future<bool> Function()? requestHealthKit,
 }) {
   return MaterialApp(
     home: OnboardingScreen(
       onComplete: onComplete,
+      onDecline: onDecline,
       requestHealthKit: requestHealthKit,
     ),
   );
@@ -53,47 +55,7 @@ void main() {
     );
 
     testWidgets(
-      'last page shows Get Started that calls '
-      'onComplete',
-      (tester) async {
-        var completed = false;
-        await tester.pumpWidget(
-          _harness(
-            onComplete: () => completed = true,
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('Get Started'),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Get Started'));
-        await tester.pumpAndSettle();
-        expect(completed, isTrue);
-      },
-    );
-
-    testWidgets(
-      'page indicator shows 2 dots',
-      (tester) async {
-        await tester.pumpWidget(
-          _harness(onComplete: () {}),
-        );
-        await tester.pumpAndSettle();
-
-        final dots = find.byType(AnimatedContainer);
-        expect(dots, findsNWidgets(2));
-      },
-    );
-  });
-
-  group('permissions', () {
-    testWidgets(
-      'HealthKit page shows Enable HealthKit button',
+      'HealthKit page shows Enable HealthKit and Skip',
       (tester) async {
         await tester.pumpWidget(
           _harness(onComplete: () {}),
@@ -107,11 +69,119 @@ void main() {
           find.text('Enable HealthKit'),
           findsOneWidget,
         );
+        expect(find.text('Skip'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'Enable HealthKit calls injected function',
+      'Skip on HealthKit advances to agreement page',
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(onComplete: () {}),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Before You Start'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'agreement page shows I Agree and Not Now',
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(onComplete: () {}),
+        );
+        await tester.pumpAndSettle();
+
+        // Navigate to agreement page.
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('I Agree'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Not Now'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'I Agree calls onComplete',
+      (tester) async {
+        var completed = false;
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () => completed = true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('I Agree'));
+        await tester.pumpAndSettle();
+        expect(completed, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Not Now calls onDecline',
+      (tester) async {
+        var declined = false;
+        await tester.pumpWidget(
+          _harness(
+            onComplete: () {},
+            onDecline: () => declined = true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Not Now'));
+        await tester.pumpAndSettle();
+        expect(declined, isTrue);
+      },
+    );
+
+    testWidgets(
+      'page indicator shows 3 dots',
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(onComplete: () {}),
+        );
+        await tester.pumpAndSettle();
+
+        final dots = find.byType(AnimatedContainer);
+        expect(dots, findsNWidgets(3));
+      },
+    );
+  });
+
+  group('permissions', () {
+    testWidgets(
+      'Enable HealthKit calls injected function '
+      'and advances to agreement',
       (tester) async {
         var called = false;
         await tester.pumpWidget(
@@ -134,16 +204,19 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(called, isTrue);
+        expect(
+          find.text('Before You Start'),
+          findsOneWidget,
+        );
       },
     );
 
     testWidgets(
-      'denied HealthKit still allows Get Started',
+      'denied HealthKit still advances',
       (tester) async {
-        var completed = false;
         await tester.pumpWidget(
           _harness(
-            onComplete: () => completed = true,
+            onComplete: () {},
             requestHealthKit: () async => false,
           ),
         );
@@ -152,19 +225,20 @@ void main() {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
-        // Get Started is still visible.
+        await tester.tap(
+          find.text('Enable HealthKit'),
+        );
+        await tester.pumpAndSettle();
+
         expect(
-          find.text('Get Started'),
+          find.text('Before You Start'),
           findsOneWidget,
         );
-        await tester.tap(find.text('Get Started'));
-        await tester.pumpAndSettle();
-        expect(completed, isTrue);
       },
     );
 
     testWidgets(
-      'throwing permission function does not crash',
+      'throwing permission function still advances',
       (tester) async {
         await tester.pumpWidget(
           _harness(
@@ -183,25 +257,22 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Still on the HealthKit page — no crash.
         expect(
-          find.text('Apple Health'),
+          find.text('Before You Start'),
           findsOneWidget,
         );
       },
     );
 
     testWidgets(
-      'double-tap on permission button does not '
-      'cause issues',
+      'Skip does not call permission function',
       (tester) async {
+        var called = false;
         await tester.pumpWidget(
           _harness(
             onComplete: () {},
             requestHealthKit: () async {
-              await Future<void>.delayed(
-                const Duration(milliseconds: 100),
-              );
+              called = true;
               return true;
             },
           ),
@@ -211,21 +282,9 @@ void main() {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
-        // Tap twice quickly.
-        await tester.tap(
-          find.text('Enable HealthKit'),
-        );
-        await tester.tap(
-          find.text('Enable HealthKit'),
-        );
+        await tester.tap(find.text('Skip'));
         await tester.pumpAndSettle();
-
-        // Should still be on HealthKit page (last
-        // page, no advance).
-        expect(
-          find.text('Apple Health'),
-          findsOneWidget,
-        );
+        expect(called, isFalse);
       },
     );
   });

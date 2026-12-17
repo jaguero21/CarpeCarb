@@ -1,6 +1,5 @@
 import 'package:carb_tracker/main.dart';
 import 'package:carb_tracker/screens/onboarding_screen.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,7 +23,7 @@ void main() {
   });
 
   testWidgets(
-    'fresh install shows disclaimer first',
+    'fresh install shows onboarding',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{},
@@ -32,32 +31,6 @@ void main() {
       await tester.pumpWidget(const CarbTrackerApp());
       await tester.pumpAndSettle();
 
-      // Disclaimer dialog appears first.
-      expect(
-        find.byType(AlertDialog),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Before You Start'),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets(
-    'after disclaimer, onboarding shows',
-    (tester) async {
-      SharedPreferences.setMockInitialValues(
-        <String, Object>{},
-      );
-      await tester.pumpWidget(const CarbTrackerApp());
-      await tester.pumpAndSettle();
-
-      // Tap I Agree on the disclaimer.
-      await tester.tap(find.text('I Agree'));
-      await tester.pumpAndSettle();
-
-      // Onboarding screen appears.
       expect(
         find.byType(OnboardingScreen),
         findsOneWidget,
@@ -71,7 +44,7 @@ void main() {
 
   testWidgets(
     'existing user with disclaimerAccepted skips '
-    'both disclaimer and onboarding',
+    'onboarding',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{
@@ -81,10 +54,6 @@ void main() {
       await tester.pumpWidget(const CarbTrackerApp());
       await tester.pumpAndSettle();
 
-      expect(
-        find.byType(AlertDialog),
-        findsNothing,
-      );
       expect(
         find.byType(OnboardingScreen),
         findsNothing,
@@ -93,24 +62,57 @@ void main() {
   );
 
   testWidgets(
-    'user with onboardingComplete skips both',
+    'user with onboardingComplete skips onboarding',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{
           'onboarding_complete': true,
-          'disclaimer_accepted': true,
         },
       );
       await tester.pumpWidget(const CarbTrackerApp());
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(AlertDialog),
+        find.byType(OnboardingScreen),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'I Agree sets both disclaimerAccepted and '
+    'onboardingComplete',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(
+        <String, Object>{},
+      );
+      await tester.pumpWidget(const CarbTrackerApp());
+      await tester.pumpAndSettle();
+
+      // Navigate to agreement page.
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      // Tap I Agree.
+      await tester.tap(find.text('I Agree'));
+      await tester.pumpAndSettle();
+
       expect(
         find.byType(OnboardingScreen),
         findsNothing,
+      );
+
+      final prefs =
+          await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool('disclaimer_accepted'),
+        isTrue,
+      );
+      expect(
+        prefs.getBool('onboarding_complete'),
+        isTrue,
       );
     },
   );
