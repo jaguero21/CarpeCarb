@@ -1,4 +1,4 @@
-import Flutter
+@preconcurrency import Flutter
 import UIKit
 import UserNotifications
 import CarbShared
@@ -99,9 +99,10 @@ import os.log
       result(FlutterMethodNotImplemented)
       return
     }
+    nonisolated(unsafe) let callback = result
     UNUserNotificationCenter.current()
       .requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-        Task { @MainActor in result(granted) }
+        Task { @MainActor in callback(granted) }
       }
   }
   

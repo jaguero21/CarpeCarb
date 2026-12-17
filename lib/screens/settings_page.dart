@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:in_app_review/in_app_review.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -445,127 +445,39 @@ class _SettingsPageState extends State<SettingsPage> {
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
-  void _focusPreviousGoalField(FocusNode current) {
-    if (current == _caloriesGoalFocusNode) {
-      _fiberGoalFocusNode.requestFocus();
-      return;
-    }
-    if (current == _fiberGoalFocusNode) {
-      _fatGoalFocusNode.requestFocus();
-      return;
-    }
-    if (current == _fatGoalFocusNode) {
-      _proteinGoalFocusNode.requestFocus();
-      return;
-    }
-    if (current == _proteinGoalFocusNode) {
-      _goalFocusNode.requestFocus();
-    }
-  }
-
-  void _focusNextGoalField(FocusNode current) {
-    if (current == _goalFocusNode) {
-      _proteinGoalFocusNode.requestFocus();
-      return;
-    }
-    if (current == _proteinGoalFocusNode) {
-      _fatGoalFocusNode.requestFocus();
-      return;
-    }
-    if (current == _fatGoalFocusNode) {
-      _fiberGoalFocusNode.requestFocus();
-      return;
-    }
-    if (current == _fiberGoalFocusNode) {
-      _caloriesGoalFocusNode.requestFocus();
-      return;
-    }
-    _dismissKeyboard();
-    _saveGoals();
-  }
-
-  Widget _keyboardToolbarButton({
-    required String label,
-    required VoidCallback onPressed,
-    bool isPrimary = false,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return TextButton(
-      onPressed: () {
-        HapticFeedback.lightImpact();
-        onPressed();
-      },
-      style: TextButton.styleFrom(
-        foregroundColor: isPrimary ? AppColors.sage : colorScheme.onSurface,
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontWeight: isPrimary ? FontWeight.w600 : FontWeight.w500,
-        ),
-      ),
-    );
-  }
-
-  KeyboardActionsConfig _buildGoalKeyboardActionsConfig() {
-    KeyboardActionsItem itemFor(
-      FocusNode node, {
-      bool showPrevious = true,
-      bool showNext = true,
-    }) {
-      final buttons = <Widget Function(FocusNode)>[];
-
-      if (showPrevious) {
-        buttons.add(
-          (_) => _keyboardToolbarButton(
-            label: 'Previous',
-            onPressed: () => _focusPreviousGoalField(node),
-          ),
+  void _focusGoalField(FocusNode node) {
+    node.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = node.context;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+          alignmentPolicy:
+              ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
         );
       }
-
-      if (showNext) {
-        buttons.add(
-          (_) => _keyboardToolbarButton(
-            label: 'Next',
-            onPressed: () => _focusNextGoalField(node),
-          ),
-        );
-      }
-
-      buttons.add(
-        (_) => _keyboardToolbarButton(
-          label: 'Done',
-          isPrimary: true,
-          onPressed: () {
-            _dismissKeyboard();
-          },
-        ),
-      );
-
-      return KeyboardActionsItem(
-        focusNode: node,
-        toolbarButtons: buttons,
-      );
-    }
-
-    return KeyboardActionsConfig(
-      keyboardActionsPlatform: KeyboardActionsPlatform.IOS,
-      keyboardBarColor: Theme.of(context).colorScheme.surface,
-      actions: [
-        itemFor(_goalFocusNode, showPrevious: false),
-        itemFor(_proteinGoalFocusNode),
-        itemFor(_fatGoalFocusNode),
-        itemFor(_fiberGoalFocusNode),
-        itemFor(
-          _caloriesGoalFocusNode,
-          showNext: false,
-        ),
-      ],
-    );
+    });
   }
+
+
+
 
   // ── Helpers ──
+
+  Future<void> _requestReview() async {
+    try {
+      final review = InAppReview.instance;
+      if (await review.isAvailable()) {
+        await review.requestReview();
+      } else {
+        await RatingPrompt.openStoreReview();
+      }
+    } catch (_) {
+      await RatingPrompt.openStoreReview();
+    }
+  }
 
   Widget _buildIconBadge(IconData icon) {
     return Container(
@@ -965,28 +877,33 @@ class _SettingsPageState extends State<SettingsPage> {
   // ── Goals Tab ──
 
   Widget _buildGoalsTab(ColorScheme colorScheme, bool isDark) {
-    return KeyboardActions(
-      config: _buildGoalKeyboardActionsConfig(),
-      child: ListView(
-        keyboardDismissBehavior:
-            ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.symmetric(horizontal: 24.0),
-        children: [
-          // Daily Carb Goal card
-          _buildCarbGoalCard(colorScheme, isDark),
+    final keyboardHeight =
+        MediaQuery.of(context).viewInsets.bottom;
+    return ListView(
+      keyboardDismissBehavior:
+          ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      children: [
+        // Daily Carb Goal card
+        _buildCarbGoalCard(colorScheme, isDark),
 
-          const SizedBox(height: 16),
+        const SizedBox(height: 16),
 
-          // Daily Reset Time card
-          _buildResetTimeCard(colorScheme, isDark),
+        // Daily Reset Time card
+        _buildResetTimeCard(colorScheme, isDark),
 
-          // Macro Goals card — always visible
-          const SizedBox(height: 16),
-          _buildMacroGoalsCard(colorScheme, isDark),
+        // Macro Goals card — always visible
+        const SizedBox(height: 16),
+        _buildMacroGoalsCard(colorScheme, isDark),
 
-          const SizedBox(height: 32),
-        ],
-      ),
+        // Extra space so the ListView can scroll
+        // the bottom macro fields above the keyboard.
+        SizedBox(
+          height: keyboardHeight > 0
+              ? keyboardHeight
+              : 32,
+        ),
+      ],
     );
   }
 
@@ -1282,6 +1199,29 @@ class _SettingsPageState extends State<SettingsPage> {
                   decimal: true,
                 ),
                 textInputAction: textInputAction,
+                onTap: () {
+                  // Scroll the field into view after the
+                  // keyboard finishes animating.
+                  Future.delayed(
+                    const Duration(milliseconds: 400),
+                    () {
+                      if (!mounted) return;
+                      final ctx = focusNode.context;
+                      if (ctx != null) {
+                        Scrollable.ensureVisible(
+                          ctx,
+                          duration: const Duration(
+                            milliseconds: 250,
+                          ),
+                          curve: Curves.easeInOut,
+                          alignmentPolicy:
+                              ScrollPositionAlignmentPolicy
+                                  .keepVisibleAtEnd,
+                        );
+                      }
+                    },
+                  );
+                },
                 onSubmitted: (_) => onSubmitted(),
                 onTapOutside: (_) => _dismissKeyboard(),
                 onChanged: (_) => _debouncedSave(),
@@ -1384,7 +1324,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _proteinGoalController,
             _proteinGoalFocusNode,
             TextInputAction.next,
-            () => _fatGoalFocusNode.requestFocus(),
+            () => _focusGoalField(_fatGoalFocusNode),
             todayTotal((i) => i.protein),
           ),
           field(
@@ -1393,7 +1333,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _fatGoalController,
             _fatGoalFocusNode,
             TextInputAction.next,
-            () => _fiberGoalFocusNode.requestFocus(),
+            () => _focusGoalField(_fiberGoalFocusNode),
             todayTotal((i) => i.fat),
           ),
           field(
@@ -1402,7 +1342,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _fiberGoalController,
             _fiberGoalFocusNode,
             TextInputAction.next,
-            () => _caloriesGoalFocusNode.requestFocus(),
+            () => _focusGoalField(_caloriesGoalFocusNode),
             todayTotal((i) => i.fiber),
           ),
           field(
@@ -1969,6 +1909,13 @@ class _SettingsPageState extends State<SettingsPage> {
           description: 'Track protein, fat, fiber, and calories',
           isDark: isDark,
         ),
+        _buildPremiumIncludedItem(
+          icon: Icons.restaurant_menu,
+          title: 'Recipe Assistant',
+          description:
+              'Analyze full recipes for per-serving nutrition',
+          isDark: isDark,
+        ),
 
         const SizedBox(height: 16),
         Center(
@@ -1976,14 +1923,14 @@ class _SettingsPageState extends State<SettingsPage> {
             button: true,
             label: 'Rate CarpeCarb on the App Store',
             excludeSemantics: true,
-            onTap: RatingPrompt.openStoreReview,
+            onTap: _requestReview,
             child: TextButton(
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: const Size(0, 44),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              onPressed: RatingPrompt.openStoreReview,
+              onPressed: _requestReview,
               child: Text(
                 'Rate CarpeCarb',
                 style: TextStyle(

@@ -38,8 +38,9 @@ class ScannerChannel: NSObject, VNDocumentCameraViewControllerDelegate {
         case "scanDocument":
             handleScanDocument(result: result)
         case "requestCameraPermission":
+            nonisolated(unsafe) let callback = result
             AVCaptureDevice.requestAccess(for: .video) { granted in
-                Task { @MainActor in result(granted) }
+                Task { @MainActor in callback(granted) }
             }
         default:
             logger.warning("Unknown method called: '\(method)'")

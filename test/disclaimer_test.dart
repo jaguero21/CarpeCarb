@@ -1,13 +1,11 @@
 import 'package:carb_tracker/main.dart';
-import 'package:carb_tracker/screens/onboarding_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The AI-disclosure and health-disclaimer text now lives on page 2
-/// of the onboarding screen. These tests verify:
-/// 1. First launch shows onboarding (which contains the disclaimer).
-/// 2. An existing user who already accepted skips onboarding.
+/// The AI-disclosure and health-disclaimer dialog is
+/// shown before onboarding on first launch.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -27,7 +25,7 @@ void main() {
   });
 
   testWidgets(
-    'first launch shows onboarding with AI disclosure',
+    'first launch shows disclaimer dialog',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{},
@@ -35,16 +33,23 @@ void main() {
       await tester.pumpWidget(const CarbTrackerApp());
       await tester.pumpAndSettle();
 
-      // Onboarding screen appears on first launch.
       expect(
-        find.byType(OnboardingScreen),
+        find.byType(AlertDialog),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Before You Start'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('I Agree'),
         findsOneWidget,
       );
     },
   );
 
   testWidgets(
-    'once agreed, onboarding is not shown again',
+    'once agreed, disclaimer is not shown again',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{
@@ -55,8 +60,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(OnboardingScreen),
+        find.byType(AlertDialog),
         findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'Not Now dismisses disclaimer without setting '
+    'disclaimerAccepted',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(
+        <String, Object>{},
+      );
+      await tester.pumpWidget(const CarbTrackerApp());
+      await tester.pumpAndSettle();
+
+      // Tap Not Now.
+      await tester.tap(find.text('Not Now'));
+      await tester.pumpAndSettle();
+
+      // Dialog is gone.
+      expect(
+        find.byType(AlertDialog),
+        findsNothing,
+      );
+
+      // disclaimerAccepted was not set.
+      final prefs =
+          await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool('disclaimer_accepted'),
+        isNull,
       );
     },
   );

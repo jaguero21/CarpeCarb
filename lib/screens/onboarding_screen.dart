@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_colors.dart';
-import '../config/storage_keys.dart';
 import '../services/health_kit_service.dart';
 import '../widgets/glass_container.dart';
 
@@ -31,20 +29,6 @@ const _pages = <_PageData>[
         'Track your daily carb intake effortlessly. '
         'Just describe what you ate in plain English '
         'and get instant nutrition info.',
-  ),
-  _PageData(
-    icon: Icons.auto_awesome,
-    iconColor: AppColors.honey,
-    title: 'AI-Powered Lookup',
-    description:
-        'CarpeCarb sends the food you describe to '
-        'Perplexity, a third-party AI service. Only '
-        'the food description is sent \u2014 never '
-        'your name, contact details, or health data.'
-        '\n\n'
-        'Nutrition data is for reference only and is '
-        'not medical advice. Consult a healthcare '
-        'professional before making dietary changes.',
   ),
   _PageData(
     icon: Icons.favorite_outline,
@@ -82,11 +66,8 @@ const _pages = <_PageData>[
   ),
 ];
 
-/// Index of the disclaimer page (AI consent).
-const _disclaimerPage = 1;
-
 /// Index of the last page.
-const _lastPage = 5;
+const _lastPage = 4;
 
 /// Onboarding tutorial shown on first install.
 ///
@@ -144,16 +125,6 @@ class _OnboardingScreenState
     if (_busy) return;
     _busy = true;
     widget.onComplete();
-  }
-
-  Future<void> _acceptDisclaimer() async {
-    final prefs =
-        await SharedPreferences.getInstance();
-    await prefs.setBool(
-      StorageKeys.disclaimerAccepted,
-      true,
-    );
-    _next();
   }
 
   @override
@@ -271,14 +242,6 @@ class _OnboardingScreenState
   }
 
   Widget _buildButtons(Color textColor) {
-    // Page 2 (disclaimer): I Agree only.
-    if (_currentPage == _disclaimerPage) {
-      return _primaryButton(
-        'I Agree',
-        _acceptDisclaimer,
-      );
-    }
-
     // Last page: Get Started + Enable Notifications.
     if (_currentPage == _lastPage) {
       return Column(
@@ -293,8 +256,8 @@ class _OnboardingScreenState
       );
     }
 
-    // Pages 3-5 (permissions): permission + Skip.
-    if (_currentPage > _disclaimerPage &&
+    // Pages 2-4 (permissions): permission + Skip.
+    if (_currentPage > 0 &&
         _currentPage < _lastPage) {
       return Column(
         children: [
@@ -386,11 +349,11 @@ class _OnboardingScreenState
     if (_busy) return;
     _busy = true;
     final fn = switch (_currentPage) {
-      2 => widget.requestHealthKit ??
+      1 => widget.requestHealthKit ??
           HealthKitService().requestAuthorization,
-      3 => widget.requestCamera ??
+      2 => widget.requestCamera ??
           _defaultRequestCamera,
-      5 => widget.requestNotifications ??
+      4 => widget.requestNotifications ??
           _defaultRequestNotifications,
       _ => null,
     };
@@ -407,10 +370,10 @@ class _OnboardingScreenState
 
   Widget _permissionButton({bool advance = true}) {
     final labels = {
-      2: 'Enable HealthKit',
-      3: 'Enable Camera',
-      4: 'Enable Siri',
-      5: 'Enable Notifications',
+      1: 'Enable HealthKit',
+      2: 'Enable Camera',
+      3: 'Enable Siri',
+      4: 'Enable Notifications',
     };
     final label =
         labels[_currentPage] ?? 'Enable';

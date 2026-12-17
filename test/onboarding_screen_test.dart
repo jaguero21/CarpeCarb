@@ -1,7 +1,6 @@
 import 'package:carb_tracker/screens/onboarding_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _harness({
   required VoidCallback onComplete,
@@ -19,8 +18,7 @@ Widget _harness({
   );
 }
 
-/// Navigate from page 1 past the disclaimer to the
-/// given 0-indexed page.
+/// Navigate from page 1 to the given 0-indexed page.
 Future<void> _goToPage(
   WidgetTester tester,
   int page,
@@ -29,11 +27,7 @@ Future<void> _goToPage(
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
   }
-  if (page >= 2) {
-    await tester.tap(find.text('I Agree'));
-    await tester.pumpAndSettle();
-  }
-  for (var i = 3; i <= page; i++) {
+  for (var i = 2; i <= page; i++) {
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
   }
@@ -41,12 +35,6 @@ Future<void> _goToPage(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUp(() {
-    SharedPreferences.setMockInitialValues(
-      <String, Object>{},
-    );
-  });
 
   group('page navigation', () {
     testWidgets(
@@ -77,65 +65,21 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('AI-Powered Lookup'),
-          findsOneWidget,
-        );
-      },
-    );
-
-    testWidgets(
-      'page 2 shows I Agree button, not Next',
-      (tester) async {
-        await tester.pumpWidget(
-          _harness(onComplete: () {}),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('I Agree'), findsOneWidget);
-        expect(find.text('Next'), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'tapping I Agree sets disclaimerAccepted and '
-      'advances to page 3',
-      (tester) async {
-        await tester.pumpWidget(
-          _harness(onComplete: () {}),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('I Agree'));
-        await tester.pumpAndSettle();
-
-        expect(
           find.text('Apple Health'),
           findsOneWidget,
         );
-        final prefs =
-            await SharedPreferences.getInstance();
-        expect(
-          prefs.getBool('disclaimer_accepted'),
-          isTrue,
-        );
       },
     );
 
     testWidgets(
-      'pages 3-5 show Skip button that advances',
+      'pages 2-4 show Skip button that advances',
       (tester) async {
         await tester.pumpWidget(
           _harness(onComplete: () {}),
         );
         await tester.pumpAndSettle();
 
-        await _goToPage(tester, 2);
+        await _goToPage(tester, 1);
         expect(
           find.text('Apple Health'),
           findsOneWidget,
@@ -172,7 +116,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 5);
+        await _goToPage(tester, 4);
 
         expect(
           find.text('Get Started'),
@@ -185,7 +129,7 @@ void main() {
     );
 
     testWidgets(
-      'page indicator shows 6 dots',
+      'page indicator shows 5 dots',
       (tester) async {
         await tester.pumpWidget(
           _harness(onComplete: () {}),
@@ -193,35 +137,10 @@ void main() {
         await tester.pumpAndSettle();
 
         final dots = find.byType(AnimatedContainer);
-        expect(dots, findsNWidgets(6));
+        expect(dots, findsNWidgets(5));
       },
     );
   });
-
-  // Review Focus #2: disclaimer page cannot be
-  // skipped — no Next or Skip button on page 2.
-  testWidgets(
-    'page 2 has no Next or Skip button to bypass '
-    'I Agree',
-    (tester) async {
-      await tester.pumpWidget(
-        _harness(onComplete: () {}),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
-
-      // On the disclaimer page now.
-      expect(
-        find.text('AI-Powered Lookup'),
-        findsOneWidget,
-      );
-      expect(find.text('I Agree'), findsOneWidget);
-      expect(find.text('Next'), findsNothing);
-      expect(find.text('Skip'), findsNothing);
-    },
-  );
 
   group('permissions', () {
     testWidgets(
@@ -239,7 +158,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 2);
+        await _goToPage(tester, 1);
 
         await tester.tap(
           find.text('Enable HealthKit'),
@@ -269,7 +188,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 3);
+        await _goToPage(tester, 2);
 
         await tester.tap(find.text('Enable Camera'));
         await tester.pumpAndSettle();
@@ -280,13 +199,14 @@ void main() {
     );
 
     testWidgets(
-      'Enable Siri advances without a permission call',
+      'Enable Siri advances without a permission '
+      'call',
       (tester) async {
         await tester.pumpWidget(
           _harness(onComplete: () {}),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 4);
+        await _goToPage(tester, 3);
 
         await tester.tap(find.text('Enable Siri'));
         await tester.pumpAndSettle();
@@ -298,8 +218,6 @@ void main() {
       },
     );
 
-    // Review Focus #3: permission denial still
-    // advances to the next page.
     testWidgets(
       'denied HealthKit permission still advances',
       (tester) async {
@@ -310,7 +228,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 2);
+        await _goToPage(tester, 1);
 
         await tester.tap(
           find.text('Enable HealthKit'),
@@ -324,8 +242,6 @@ void main() {
       },
     );
 
-    // Review Focus #3: permission that throws still
-    // advances.
     testWidgets(
       'throwing permission function still advances',
       (tester) async {
@@ -337,7 +253,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 2);
+        await _goToPage(tester, 1);
 
         await tester.tap(
           find.text('Enable HealthKit'),
@@ -351,9 +267,6 @@ void main() {
       },
     );
 
-    // Review Focus #4: non-iOS platform — all
-    // permission functions return false, all pages
-    // are still navigable.
     testWidgets(
       'all permissions denied still completes '
       'onboarding',
@@ -373,27 +286,23 @@ void main() {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
-        // Page 2 → 3 (I Agree).
-        await tester.tap(find.text('I Agree'));
-        await tester.pumpAndSettle();
-
-        // Page 3: tap Enable HealthKit (denied).
+        // Page 2: tap Enable HealthKit (denied).
         await tester.tap(
           find.text('Enable HealthKit'),
         );
         await tester.pumpAndSettle();
 
-        // Page 4: tap Enable Camera (denied).
+        // Page 3: tap Enable Camera (denied).
         await tester.tap(
           find.text('Enable Camera'),
         );
         await tester.pumpAndSettle();
 
-        // Page 5: tap Enable Siri (no-op).
+        // Page 4: tap Enable Siri (no-op).
         await tester.tap(find.text('Enable Siri'));
         await tester.pumpAndSettle();
 
-        // Page 6: Get Started.
+        // Page 5: Get Started.
         expect(
           find.text('Stay on Track'),
           findsOneWidget,
@@ -404,8 +313,6 @@ void main() {
       },
     );
 
-    // Fix: notifications button must appear on the
-    // last page alongside Get Started.
     testWidgets(
       'last page shows Enable Notifications button',
       (tester) async {
@@ -420,7 +327,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 5);
+        await _goToPage(tester, 4);
 
         expect(
           find.text('Enable Notifications'),
@@ -436,8 +343,6 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(notifCalled, isTrue);
-        // Should still be on last page after
-        // tapping notifications (not advance past).
         expect(
           find.text('Stay on Track'),
           findsOneWidget,
@@ -445,8 +350,6 @@ void main() {
       },
     );
 
-    // Fix: double-tap on permission button must not
-    // skip a page.
     testWidgets(
       'double-tap on permission button does not '
       'skip a page',
@@ -455,7 +358,6 @@ void main() {
           _harness(
             onComplete: () {},
             requestHealthKit: () async {
-              // Simulate a slow permission dialog.
               await Future<void>.delayed(
                 const Duration(milliseconds: 100),
               );
@@ -464,7 +366,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 2);
+        await _goToPage(tester, 1);
 
         // Tap twice quickly.
         await tester.tap(
@@ -475,8 +377,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Should land on page 4 (Recipe Scanner),
-        // not skip to page 5 (Siri).
+        // Should land on page 3 (Recipe Scanner),
+        // not skip to page 4 (Siri).
         expect(
           find.text('Recipe Scanner'),
           findsOneWidget,
@@ -503,7 +405,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _goToPage(tester, 2);
+        await _goToPage(tester, 1);
 
         // Skip HealthKit page.
         await tester.tap(find.text('Skip'));
