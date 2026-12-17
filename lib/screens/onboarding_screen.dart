@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../config/app_colors.dart';
 import '../services/health_kit_service.dart';
@@ -39,35 +38,10 @@ const _pages = <_PageData>[
         'see your nutrition data alongside your other '
         'health metrics.',
   ),
-  _PageData(
-    icon: Icons.document_scanner,
-    iconColor: AppColors.sky,
-    title: 'Recipe Scanner',
-    description:
-        'Scan printed recipes with your camera and '
-        'get per-serving carb counts automatically.',
-  ),
-  _PageData(
-    icon: Icons.mic,
-    iconColor: AppColors.plum,
-    title: 'Siri',
-    description:
-        'Log food with your voice. Just say '
-        '"Log 2 eggs" to Siri and it\u2019s added '
-        'to your daily total.',
-  ),
-  _PageData(
-    icon: Icons.notifications_outlined,
-    iconColor: AppColors.honey,
-    title: 'Stay on Track',
-    description:
-        'Get a daily reminder to log your meals so '
-        'you never miss a day.',
-  ),
 ];
 
 /// Index of the last page.
-const _lastPage = 4;
+const _lastPage = 1;
 
 /// Onboarding tutorial shown on first install.
 ///
@@ -78,16 +52,12 @@ class OnboardingScreen extends StatefulWidget {
     super.key,
     required this.onComplete,
     this.requestHealthKit,
-    this.requestCamera,
-    this.requestNotifications,
   });
 
   final VoidCallback onComplete;
 
-  /// Injectable permission functions for testing.
+  /// Injectable permission function for testing.
   final Future<bool> Function()? requestHealthKit;
-  final Future<bool> Function()? requestCamera;
-  final Future<bool> Function()? requestNotifications;
 
   @override
   State<OnboardingScreen> createState() =>
@@ -180,7 +150,11 @@ class _OnboardingScreenState
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(data.icon, size: 72, color: data.iconColor),
+          Icon(
+            data.icon,
+            size: 72,
+            color: data.iconColor,
+          ),
           const SizedBox(height: 32),
           GlassContainer(
             padding: const EdgeInsets.all(24),
@@ -242,7 +216,7 @@ class _OnboardingScreenState
   }
 
   Widget _buildButtons(Color textColor) {
-    // Last page: Get Started + Enable Notifications.
+    // Last page: Get Started + Enable HealthKit.
     if (_currentPage == _lastPage) {
       return Column(
         children: [
@@ -251,33 +225,12 @@ class _OnboardingScreenState
             _busy ? null : _complete,
           ),
           const SizedBox(height: 8),
-          _permissionButton(advance: false),
-        ],
-      );
-    }
-
-    // Pages 2-4 (permissions): permission + Skip.
-    if (_currentPage > 0 &&
-        _currentPage < _lastPage) {
-      return Column(
-        children: [
           _permissionButton(),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: _next,
-            child: Text(
-              'Skip',
-              style: TextStyle(
-                color: textColor,
-                fontSize: 15,
-              ),
-            ),
-          ),
         ],
       );
     }
 
-    // Page 1 (Welcome): Next.
+    // Page 0 (Welcome): Next.
     return _primaryButton('Next', _next);
   }
 
@@ -320,63 +273,20 @@ class _OnboardingScreenState
     );
   }
 
-  static Future<bool> _defaultRequestCamera() async {
-    try {
-      final r = await const MethodChannel(
-        'com.carpecarb/scanner',
-      ).invokeMethod<bool>('requestCameraPermission');
-      return r ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static Future<bool>
-      _defaultRequestNotifications() async {
-    try {
-      final r = await const MethodChannel(
-        'com.carpecarb/notifications',
-      ).invokeMethod<bool>('requestPermission');
-      return r ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _requestPermission({
-    bool advance = true,
-  }) async {
+  Future<void> _requestPermission() async {
     if (_busy) return;
     _busy = true;
-    final fn = switch (_currentPage) {
-      1 => widget.requestHealthKit ??
-          HealthKitService().requestAuthorization,
-      2 => widget.requestCamera ??
-          _defaultRequestCamera,
-      4 => widget.requestNotifications ??
-          _defaultRequestNotifications,
-      _ => null,
-    };
-    if (fn != null) {
-      try {
-        await fn();
-      } catch (_) {
-        // Permission denied or unavailable.
-      }
+    final fn = widget.requestHealthKit ??
+        HealthKitService().requestAuthorization;
+    try {
+      await fn();
+    } catch (_) {
+      // Permission denied or unavailable.
     }
     _busy = false;
-    if (advance) _next();
   }
 
-  Widget _permissionButton({bool advance = true}) {
-    final labels = {
-      1: 'Enable HealthKit',
-      2: 'Enable Camera',
-      3: 'Enable Siri',
-      4: 'Enable Notifications',
-    };
-    final label =
-        labels[_currentPage] ?? 'Enable';
+  Widget _permissionButton() {
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: 32,
@@ -384,8 +294,7 @@ class _OnboardingScreenState
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton(
-          onPressed: () =>
-              _requestPermission(advance: advance),
+          onPressed: _requestPermission,
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(
               vertical: 14,
@@ -397,9 +306,9 @@ class _OnboardingScreenState
               borderRadius: BorderRadius.circular(14),
             ),
           ),
-          child: Text(
-            label,
-            style: const TextStyle(
+          child: const Text(
+            'Enable HealthKit',
+            style: TextStyle(
               color: AppColors.sage,
               fontWeight: FontWeight.w600,
               fontSize: 16,
