@@ -70,9 +70,13 @@ void main() {
     addTearDown(() => messenger().setMockMethodCallHandler(channel, null));
   }
 
-  // Setup SharedPreferences mock before tests
+  // Setup SharedPreferences mock before tests.
+  // onboarding_complete skips the onboarding dialog
+  // whose Scaffold would duplicate snackbars.
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'onboarding_complete': true,
+    });
   });
 
   group('Carb Tracker Total Calculation Tests', () {

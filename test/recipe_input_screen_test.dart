@@ -386,7 +386,12 @@ void main() {
       // Ingredients are collapsed by default.
       expect(find.text('Ground turkey'), findsNothing);
 
-      // Expand it.
+      // Expand it — scroll into view first; the card
+      // sits below the fold in the result scroll view.
+      await tester.ensureVisible(
+        find.text('Ingredients (2)'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ingredients (2)'));
       await tester.pumpAndSettle();
 

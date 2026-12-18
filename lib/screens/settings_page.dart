@@ -1207,18 +1207,18 @@ class _SettingsPageState extends State<SettingsPage> {
                     () {
                       if (!mounted) return;
                       final ctx = focusNode.context;
-                      if (ctx != null) {
-                        Scrollable.ensureVisible(
-                          ctx,
-                          duration: const Duration(
-                            milliseconds: 250,
-                          ),
-                          curve: Curves.easeInOut,
-                          alignmentPolicy:
-                              ScrollPositionAlignmentPolicy
-                                  .keepVisibleAtEnd,
-                        );
-                      }
+                      if (ctx == null) return;
+                      Scrollable.ensureVisible(
+                        // ignore: use_build_context_synchronously
+                        ctx,
+                        duration: const Duration(
+                          milliseconds: 250,
+                        ),
+                        curve: Curves.easeInOut,
+                        alignmentPolicy:
+                            ScrollPositionAlignmentPolicy
+                                .keepVisibleAtEnd,
+                      );
                     },
                   );
                 },

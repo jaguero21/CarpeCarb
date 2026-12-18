@@ -1,4 +1,3 @@
-import 'package:carb_tracker/models/serving_info.dart';
 import 'package:carb_tracker/services/recipe_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -19,7 +19,7 @@ class ParsedWeight {
   /// The remainder of the input after the weight prefix is removed.
   final String foodText;
 
-  /// Normalized weight string for the server: "<value> <base-unit>".
+  /// Normalized weight string for the server: `<value> <base-unit>`.
   /// Uses the canonical abbreviation so the server always gets a consistent form.
   String get weightString => '$_formattedValue $_normalizedUnit';
 
