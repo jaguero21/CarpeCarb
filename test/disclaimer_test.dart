@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The AI-disclosure and health-disclaimer is on the
-/// last page of onboarding. "I Agree" sets
-/// disclaimerAccepted; "Not Now" skips it.
+/// last page of onboarding. The user must tap "I Agree"
+/// to continue.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -60,8 +60,7 @@ void main() {
   );
 
   testWidgets(
-    'Not Now dismisses onboarding without setting '
-    'disclaimerAccepted',
+    'agreement page has no skip option',
     (tester) async {
       SharedPreferences.setMockInitialValues(
         <String, Object>{},
@@ -75,28 +74,13 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
-      // Tap Not Now.
-      await tester.tap(find.text('Not Now'));
-      await tester.pumpAndSettle();
-
-      // Onboarding is gone.
       expect(
-        find.byType(OnboardingScreen),
+        find.text('I Agree'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Not Now'),
         findsNothing,
-      );
-
-      // disclaimerAccepted was not set.
-      final prefs =
-          await SharedPreferences.getInstance();
-      expect(
-        prefs.getBool('disclaimer_accepted'),
-        isNull,
-      );
-
-      // But onboardingComplete was set.
-      expect(
-        prefs.getBool('onboarding_complete'),
-        isTrue,
       );
     },
   );

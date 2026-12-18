@@ -378,14 +378,6 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
           if (!context.mounted) return;
           Navigator.pop(context);
         },
-        onDecline: () async {
-          await prefs.setBool(
-            StorageKeys.onboardingComplete,
-            true,
-          );
-          if (!context.mounted) return;
-          Navigator.pop(context);
-        },
       ),
     );
 

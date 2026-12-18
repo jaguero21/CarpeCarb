@@ -4,13 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 Widget _harness({
   required VoidCallback onComplete,
-  VoidCallback? onDecline,
   Future<bool> Function()? requestHealthKit,
 }) {
   return MaterialApp(
     home: OnboardingScreen(
       onComplete: onComplete,
-      onDecline: onDecline,
       requestHealthKit: requestHealthKit,
     ),
   );
@@ -95,7 +93,7 @@ void main() {
     );
 
     testWidgets(
-      'agreement page shows I Agree and Not Now',
+      'agreement page shows only I Agree',
       (tester) async {
         await tester.pumpWidget(
           _harness(onComplete: () {}),
@@ -114,7 +112,7 @@ void main() {
         );
         expect(
           find.text('Not Now'),
-          findsOneWidget,
+          findsNothing,
         );
       },
     );
@@ -138,29 +136,6 @@ void main() {
         await tester.tap(find.text('I Agree'));
         await tester.pumpAndSettle();
         expect(completed, isTrue);
-      },
-    );
-
-    testWidgets(
-      'Not Now calls onDecline',
-      (tester) async {
-        var declined = false;
-        await tester.pumpWidget(
-          _harness(
-            onComplete: () {},
-            onDecline: () => declined = true,
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Skip'));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Not Now'));
-        await tester.pumpAndSettle();
-        expect(declined, isTrue);
       },
     );
 

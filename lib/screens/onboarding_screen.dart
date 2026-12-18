@@ -74,20 +74,15 @@ const _agreementPage = 2;
 /// Walks the user through app features, collects
 /// HealthKit permission, and presents the user
 /// agreement. Calls [onComplete] when the user taps
-/// "I Agree", and [onDecline] on "Not Now".
+/// "I Agree".
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
     required this.onComplete,
-    this.onDecline,
     this.requestHealthKit,
   });
 
   final VoidCallback onComplete;
-
-  /// Called when the user taps "Not Now" on the
-  /// agreement page.
-  final VoidCallback? onDecline;
 
   /// Injectable permission function for testing.
   final Future<bool> Function()? requestHealthKit;
@@ -128,12 +123,6 @@ class _OnboardingScreenState
     if (_busy) return;
     _busy = true;
     widget.onComplete();
-  }
-
-  void _decline() {
-    if (_busy) return;
-    _busy = true;
-    (widget.onDecline ?? widget.onComplete)();
   }
 
   @override
@@ -261,24 +250,9 @@ class _OnboardingScreenState
   Widget _buildButtons(Color textColor) {
     // Agreement page: I Agree + Not Now.
     if (_currentPage == _agreementPage) {
-      return Column(
-        children: [
-          _primaryButton(
-            'I Agree',
-            _busy ? null : _complete,
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: _busy ? null : _decline,
-            child: Text(
-              'Not Now',
-              style: TextStyle(
-                color: textColor,
-                fontSize: 15,
-              ),
-            ),
-          ),
-        ],
+      return _primaryButton(
+        'I Agree',
+        _busy ? null : _complete,
       );
     }
 
