@@ -1,5 +1,6 @@
-import Flutter
+@preconcurrency import Flutter
 import UIKit
+import UserNotifications
 import CarbShared
 import os.log
 
@@ -14,6 +15,7 @@ import os.log
   private var ocrChannel: OcrChannel?
   private var scannerChannel: ScannerChannel?
   private var shareChannel: ShareChannel?
+  private var notificationChannel: FlutterMethodChannel?
   private let logger = Logger(subsystem: "com.carpecarb", category: "AppDelegate")
 
   override func application(
@@ -75,6 +77,33 @@ import os.log
 
     shareChannel = ShareChannel(messenger: registrar.messenger())
     logger.info("✓ ShareChannel registered successfully")
+
+    let notifChannel = FlutterMethodChannel(
+      name: "com.carpecarb/notifications",
+      binaryMessenger: registrar.messenger()
+    )
+    notifChannel.setMethodCallHandler { [weak self] call, result in
+      MainActor.assumeIsolated {
+        self?.handleNotificationCall(call, result: result)
+      }
+    }
+    notificationChannel = notifChannel
+    logger.info("✓ NotificationChannel registered successfully")
+  }
+
+  private func handleNotificationCall(
+    _ call: FlutterMethodCall,
+    result: @escaping FlutterResult
+  ) {
+    guard call.method == "requestPermission" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    nonisolated(unsafe) let callback = result
+    UNUserNotificationCenter.current()
+      .requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+        Task { @MainActor in callback(granted) }
+      }
   }
   
   /// Logs the lifecycle transitions iOS 26 deprecated as delegate overrides.

@@ -19,15 +19,7 @@ void main() {
         scrollable: find.byType(Scrollable).last);
   }
 
-  testWidgets('Rate CarpeCarb opens the App Store review page', (tester) async {
-    final opened = <Uri>[];
-    RatingPrompt.launcher = (url) async {
-      opened.add(url);
-      return true;
-    };
-
-    // Disposed in a finally: the end-of-test check for open semantics handles
-    // runs before addTearDown callbacks, so a tear-down would be too late.
+  testWidgets('Rate CarpeCarb button is accessible and tappable', (tester) async {
     final handle = tester.ensureSemantics();
     try {
       await showFooter(tester);
@@ -35,13 +27,25 @@ void main() {
           find.semantics.byLabel('Rate CarpeCarb on the App Store').evaluate().single,
           isSemantics(isButton: true, hasTapAction: true));
 
+      // Tapping should not throw — the native review popup or
+      // the App Store fallback handles it silently.
       await tester.tap(find.text('Rate CarpeCarb'));
       await tester.pumpAndSettle();
-      expect(opened.map((u) => u.toString()),
-          ['https://apps.apple.com/app/id6759311106?action=write-review']);
     } finally {
       handle.dispose();
     }
+  });
+
+  testWidgets('openStoreReview opens the App Store review page', (tester) async {
+    final opened = <Uri>[];
+    RatingPrompt.launcher = (url) async {
+      opened.add(url);
+      return true;
+    };
+
+    await RatingPrompt.openStoreReview();
+    expect(opened.map((u) => u.toString()),
+        ['https://apps.apple.com/app/id6759311106?action=write-review']);
   });
 
   testWidgets('the footer links are at least 44 pt tall', (tester) async {

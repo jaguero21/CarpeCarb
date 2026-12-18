@@ -33,6 +33,7 @@ import 'models/meal_sections.dart';
 import 'models/quick_log.dart';
 import 'models/server_quota.dart';
 import 'models/serving_info.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/recipe_input_screen.dart';
 import 'screens/settings_page.dart';
 import 'config/app_colors.dart';
@@ -302,16 +303,13 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     WidgetsBinding.instance.addObserver(this);
     _premiumService.init().then((_) {
       if (mounted) setState(() {});
-      if (Platform.isIOS) {
-        _healthKitService.requestAuthorization();
-      }
       _initCloudSync();
     });
     _loadSavedData();
     _checkWidgetLaunch();
     _watchForLatePurchases();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _maybeShowDisclaimer();
+      _maybeShowDisclaimerThenOnboarding();
       // Check for shared recipe text on cold start (e.g. opened via share
       // extension URL scheme).  The resume lifecycle handler covers the
       // warm-start case; this covers the cold-start case.
@@ -339,99 +337,64 @@ class CarbTrackerHomeState extends State<CarbTrackerHome>
     });
   }
 
-  Future<void> _maybeShowDisclaimer() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(StorageKeys.disclaimerAccepted) == true) {
-      if (mounted) _foodFocusNode.requestFocus();
+  Future<void> _maybeShowDisclaimerThenOnboarding(
+  ) async {
+    final prefs =
+        await SharedPreferences.getInstance();
+    final disclaimerDone =
+        prefs.getBool(StorageKeys.disclaimerAccepted) ==
+            true;
+    final onboardingDone =
+        prefs.getBool(StorageKeys.onboardingComplete) ==
+            true;
+
+    // Existing users who already accepted the
+    // disclaimer skip onboarding entirely.
+    if (disclaimerDone || onboardingDone) {
+      if (mounted) {
+        _foodFocusNode.requestFocus();
+        if (Platform.isIOS) {
+          _healthKitService.requestAuthorization();
+        }
+      }
       return;
     }
+
     if (!mounted) return;
-    await showDialog<void>(
+    await showGeneralDialog<void>(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.4),
-      builder: (context) {
-        final colorScheme = Theme.of(context).colorScheme;
-        return AlertDialog(
-          backgroundColor:
-              colorScheme.surface.withValues(alpha: 0.97),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24)),
-          // Scrollable, with a title that wraps: nobody can use the app
-          // without agreeing here, so at large text sizes the whole of it —
-          // and the button — has to stay reachable rather than overflow.
-          scrollable: true,
-          title: Row(
-            children: [
-              Icon(Icons.info_outline,
-                  color: AppColors.honey, size: 22),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Before You Start',
-                    style: TextStyle(fontSize: 18)),
-              ),
-            ],
-          ),
-          content: Text(
-            'CarpeCarb provides general nutrition information for '
-            'reference purposes only.\n\n'
-            'The carbohydrate and nutrition data shown in this app '
-            'is not medical advice and should not be used to make '
-            'medical or dietary decisions.\n\n'
-            // Required before anything reaches a third-party AI: App Review
-            // asks for explicit permission, and agreeing below is that
-            // permission. Guarded by test/disclaimer_test.dart.
-            'To look up nutrition, CarpeCarb sends the food you type to '
-            'Perplexity, a third-party AI service. Only the food '
-            'description is sent — never your name, your contact '
-            'details, or your Apple Health data.\n\n'
-            'Always consult a qualified healthcare professional '
-            'before making changes to your diet, especially if you '
-            'have diabetes, a metabolic condition, or any other '
-            'health concern.',
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.55,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          actions: [
-            SizedBox(
-              width: double.infinity,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: TextButton(
-                  onPressed: () async {
-                    await prefs.setBool(
-                        StorageKeys.disclaimerAccepted, true);
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: const Text(
-                    'I Agree',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          actionsPadding:
-              const EdgeInsets.fromLTRB(20, 4, 20, 20),
-        );
-      },
+      barrierColor: Colors.black,
+      pageBuilder: (_, __, ___) => OnboardingScreen(
+        onComplete: () async {
+          await prefs.setBool(
+            StorageKeys.disclaimerAccepted,
+            true,
+          );
+          await prefs.setBool(
+            StorageKeys.onboardingComplete,
+            true,
+          );
+          if (!context.mounted) return;
+          Navigator.pop(context);
+        },
+        onDecline: () async {
+          await prefs.setBool(
+            StorageKeys.onboardingComplete,
+            true,
+          );
+          if (!context.mounted) return;
+          Navigator.pop(context);
+        },
+      ),
     );
-    if (mounted) _foodFocusNode.requestFocus();
+
+    if (mounted) {
+      _foodFocusNode.requestFocus();
+      if (Platform.isIOS) {
+        _healthKitService.requestAuthorization();
+      }
+    }
   }
 
   Future<void> _initCloudSync() async {
@@ -3006,3 +2969,4 @@ class _MacroTile {
   final String unit;
   const _MacroTile(this.label, this.value, this.unit);
 }
+
