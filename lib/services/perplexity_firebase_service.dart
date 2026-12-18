@@ -10,9 +10,20 @@ import '../utils/weight_parser.dart';
 import 'lookup_api.dart';
 
 class PerplexityFirebaseService {
+  PerplexityFirebaseService({DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+
   // Rate limiting to prevent UI-level spamming
-  static DateTime? _lastRequestTime;
-  static const Duration _minRequestInterval = Duration(milliseconds: 1500);
+  DateTime? _lastRequestTime;
+  static const Duration _minRequestInterval =
+      Duration(milliseconds: 1500);
+
+  final HttpClient _http = HttpClient()
+    ..connectionTimeout =
+        const Duration(seconds: 60)
+    ..idleTimeout = const Duration(seconds: 30);
 
   static const String _functionUrl =
       'https://us-central1-carpecarb.cloudfunctions.net/getMultipleCarbCounts';
@@ -65,28 +76,43 @@ class PerplexityFirebaseService {
     });
 
     try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 60);
-      try {
-        final request = await client.postUrl(Uri.parse(_functionUrl));
-        request.headers.set('Content-Type', 'application/json; charset=utf-8');
-        request.headers.set('Authorization', 'Bearer $idToken');
-        request.add(utf8.encode(body));
+      final request =
+          await _http.postUrl(Uri.parse(_functionUrl));
+      request.headers.set(
+        'Content-Type',
+        'application/json; charset=utf-8',
+      );
+      request.headers.set(
+        'Authorization',
+        'Bearer $idToken',
+      );
+      request.add(utf8.encode(body));
 
-        final response = await request.close().timeout(const Duration(seconds: 60));
-        final responseBody = await response.transform(utf8.decoder).join();
+      final response = await request
+          .close()
+          .timeout(const Duration(seconds: 60));
+      final responseBody =
+          await response.transform(utf8.decoder).join();
 
-        if (kDebugMode) debugPrint('Cloud Function HTTP ${response.statusCode}');
-
-        if (response.statusCode != 200) {
-          if (kDebugMode) debugPrint('Cloud Function error body: $responseBody');
-          throw parseCallableError(response.statusCode, responseBody);
-        }
-
-        return parseLookupResponse(responseBody);
-      } finally {
-        client.close();
+      if (kDebugMode) {
+        debugPrint(
+          'Cloud Function HTTP ${response.statusCode}',
+        );
       }
+
+      if (response.statusCode != 200) {
+        if (kDebugMode) {
+          debugPrint(
+            'Cloud Function error body: $responseBody',
+          );
+        }
+        throw parseCallableError(
+          response.statusCode,
+          responseBody,
+        );
+      }
+
+      return parseLookupResponse(responseBody);
     } on UserFacingException {
       rethrow;
     } on TimeoutException {
@@ -112,12 +138,14 @@ class PerplexityFirebaseService {
   /// Enforces rate limiting between API requests
   Future<void> _enforceRateLimit() async {
     if (_lastRequestTime != null) {
-      final timeSinceLastRequest = DateTime.now().difference(_lastRequestTime!);
-      if (timeSinceLastRequest < _minRequestInterval) {
-        final waitTime = _minRequestInterval - timeSinceLastRequest;
-        await Future.delayed(waitTime);
+      final elapsed =
+          _clock().difference(_lastRequestTime!);
+      if (elapsed < _minRequestInterval) {
+        await Future.delayed(
+          _minRequestInterval - elapsed,
+        );
       }
     }
-    _lastRequestTime = DateTime.now();
+    _lastRequestTime = _clock();
   }
 }

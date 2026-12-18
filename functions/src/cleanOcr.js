@@ -42,6 +42,9 @@ async function cleanOcrText(ocrText, apiKey, {
   fetchImpl = fetch,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 } = {}) {
+  if (typeof ocrText !== "string" || ocrText.length > 5000) {
+    throw new Error("ocrText must be a string ≤ 5 000 chars");
+  }
   const response = await fetchImpl(SONAR_URL, {
     method: "POST",
     headers: {

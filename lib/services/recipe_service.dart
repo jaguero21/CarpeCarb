@@ -184,6 +184,11 @@ class RecipeResult {
 // ---------------------------------------------------------------------------
 
 class RecipeService {
+  final HttpClient _http = HttpClient()
+    ..connectionTimeout =
+        const Duration(seconds: 60)
+    ..idleTimeout = const Duration(seconds: 30);
+
   static const String _functionUrl =
       'https://us-central1-carpecarb.cloudfunctions.net/analyzeRecipe';
   static const String _cleanOcrUrl =
@@ -225,32 +230,44 @@ class RecipeService {
     });
 
     try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 60);
-      try {
-        final request = await client.postUrl(Uri.parse(_functionUrl));
-        request.headers.set('Content-Type', 'application/json; charset=utf-8');
-        request.headers.set('Authorization', 'Bearer $idToken');
-        request.add(utf8.encode(body));
+      final request =
+          await _http.postUrl(Uri.parse(_functionUrl));
+      request.headers.set(
+        'Content-Type',
+        'application/json; charset=utf-8',
+      );
+      request.headers.set(
+        'Authorization',
+        'Bearer $idToken',
+      );
+      request.add(utf8.encode(body));
 
-        final response =
-            await request.close().timeout(const Duration(seconds: 90));
-        final responseBody = await response.transform(utf8.decoder).join();
+      final response = await request
+          .close()
+          .timeout(const Duration(seconds: 90));
+      final responseBody =
+          await response.transform(utf8.decoder).join();
 
-        if (kDebugMode) {
-          debugPrint('RecipeService HTTP ${response.statusCode}');
-        }
-
-        if (response.statusCode != 200) {
-          if (kDebugMode) debugPrint('RecipeService error body: $responseBody');
-          throw parseCallableError(response.statusCode, responseBody);
-        }
-
-        final decoded = jsonDecode(responseBody);
-        return RecipeResult.fromJson(decoded);
-      } finally {
-        client.close();
+      if (kDebugMode) {
+        debugPrint(
+          'RecipeService HTTP ${response.statusCode}',
+        );
       }
+
+      if (response.statusCode != 200) {
+        if (kDebugMode) {
+          debugPrint(
+            'RecipeService error: $responseBody',
+          );
+        }
+        throw parseCallableError(
+          response.statusCode,
+          responseBody,
+        );
+      }
+
+      final decoded = jsonDecode(responseBody);
+      return RecipeResult.fromJson(decoded);
     } on UserFacingException {
       rethrow;
     } on TimeoutException {
@@ -293,45 +310,42 @@ class RecipeService {
     });
 
     try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 15);
-      try {
-        final request = await client.postUrl(
-          Uri.parse(_cleanOcrUrl),
-        );
-        request.headers.set(
-          'Content-Type',
-          'application/json; charset=utf-8',
-        );
-        request.headers.set('Authorization', 'Bearer $idToken');
-        request.add(utf8.encode(body));
+      final request = await _http.postUrl(
+        Uri.parse(_cleanOcrUrl),
+      );
+      request.headers.set(
+        'Content-Type',
+        'application/json; charset=utf-8',
+      );
+      request.headers.set(
+        'Authorization',
+        'Bearer $idToken',
+      );
+      request.add(utf8.encode(body));
 
-        final response = await request
-            .close()
-            .timeout(const Duration(seconds: 20));
-        final responseBody =
-            await response.transform(utf8.decoder).join();
+      final response = await request
+          .close()
+          .timeout(const Duration(seconds: 20));
+      final responseBody =
+          await response.transform(utf8.decoder).join();
 
-        if (response.statusCode != 200) {
-          if (kDebugMode) {
-            debugPrint(
-              'cleanOcrText error: $responseBody',
-            );
-          }
-          return null;
-        }
-
-        final decoded = jsonDecode(responseBody);
-        final result = decoded is Map
-            ? decoded['result'] ?? decoded['data']
-            : null;
-        if (result is Map && result['text'] is String) {
-          return (result['text'] as String).trim();
+      if (response.statusCode != 200) {
+        if (kDebugMode) {
+          debugPrint(
+            'cleanOcrText error: $responseBody',
+          );
         }
         return null;
-      } finally {
-        client.close();
       }
+
+      final decoded = jsonDecode(responseBody);
+      final result = decoded is Map
+          ? decoded['result'] ?? decoded['data']
+          : null;
+      if (result is Map && result['text'] is String) {
+        return (result['text'] as String).trim();
+      }
+      return null;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('cleanOcrText error: $e');
